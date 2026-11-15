@@ -132,16 +132,16 @@
     return r;
   };
 
-  /* OneDrive moves files while a 7 GB share is syncing; those calls reject and must not abort the walk. */
+  /* A syncing library moves files mid-scan; those calls reject and must not abort the walk. */
   function skipErr(e) {
     var n = e && e.name;
     return n === "NotFoundError" || n === "NotReadableError" || n === "NotAllowedError" || n === "SecurityError";
   }
   function skipName(name) { return !name || C.SKIP.test(name); }
 
-  /* recursive scan of a directory handle -> index object. Missing/locked/temp entries are counted in skipped. */
-  LK.scan = async function (root, progress) {
-    var entries = [], n = 0, skipped = 0;
+  /* recursive scan of one share directory. shareName is stored on every entry so a combined index keeps the link target. */
+  LK.scan = async function (root, progress, shareName) {
+    var entries = [], n = 0, skipped = 0, share = shareName || root.name;
     async function walk(dir, pre) {
       var it;
       try { it = dir.values(); }
@@ -163,7 +163,7 @@
             catch (e) { if (skipErr(e)) { skipped++; continue; } throw e; }
           }
           if (!f) { skipped++; continue; }
-          var o = { path: p, name: ent.name, ext: LK.ext(ent.name), size: f.size, lastModified: f.lastModified }, d = LK.parse(p);
+          var o = { share: share, path: p, name: ent.name, ext: LK.ext(ent.name), size: f.size, lastModified: f.lastModified }, d = LK.parse(p);
           if (d.family) o.family = d.family; if (d.submodel) o.submodel = d.submodel; if (d.dossier) o.dossier = d.dossier;
           entries.push(o);
           if (progress && ++n % 200 === 0) progress(n);
@@ -172,17 +172,39 @@
     }
     await walk(root, "");
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
-    return { app: "looky", version: 1, share: root.name, generated: new Date().toISOString(), count: entries.length, skipped: skipped, entries: entries };
+    return { app: "looky", version: C.VERSION, share: share, generated: new Date().toISOString(), count: entries.length, skipped: skipped, entries: entries };
   };
+  /* TechTip library root -> one index covering ESC_Share and ESA_Share. Nothing is written inside those shares. */
+  LK.scanLibrary = async function (root, progress) {
+    var entries = [], skipped = 0, shares = [], i, name, dir, part;
+    for (i = 0; i < C.SHARES.length; i++) {
+      name = C.SHARES[i];
+      try { dir = await root.getDirectoryHandle(name); }
+      catch (e) { if (skipErr(e)) { skipped++; continue; } throw e; }
+      part = await LK.scan(dir, progress, name);
+      entries = entries.concat(part.entries);
+      skipped += part.skipped || 0;
+      shares.push(name);
+    }
+    entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
+    return { app: "looky", version: C.VERSION, generated: new Date().toISOString(), count: entries.length, skipped: skipped, shares: shares, entries: entries };
+  };
+  /* Writes General/Upload/looky-index.json. root is the TechTip library, not a share. */
   LK.writeIndex = async function (root, idx) {
-    var fh = await root.getFileHandle(C.INDEX, { create: true }), w = await fh.createWritable();
+    var dir = root, i;
+    for (i = 0; i < C.UPLOAD.length; i++) dir = await dir.getDirectoryHandle(C.UPLOAD[i], { create: true });
+    var fh = await dir.getFileHandle(C.INDEX, { create: true }), w = await fh.createWritable();
     await w.write(JSON.stringify(idx)); await w.close();
   };
-  LK.validIndex = function (o) { return o && o.app === "looky" && Array.isArray(o.entries) && typeof o.share === "string"; };
+  LK.validIndex = function (o) {
+    if (!o || o.app !== "looky" || !Array.isArray(o.entries)) return false;
+    if (typeof o.share === "string") return true;
+    return o.entries.every(function (e) { return e && typeof e.share === "string"; });
+  };
 
-  /* OneDrive web link: base of the share + each path segment encodeURIComponent'd; null when the share is unknown */
-  LK.oneDriveUrl = function (share, path) {
-    var k = function (x) { return LK.norm(x).replace(/[\s_\-]+/g, "_"); }, m = C.ONEDRIVE || {}, base = null;
+  /* SharePoint link: base of the share + each path segment encodeURIComponent'd; null when the share is unknown */
+  LK.sharePointUrl = function (share, path) {
+    var k = function (x) { return LK.norm(x).replace(/[\s_\-]+/g, "_"); }, m = C.SHAREPOINT || {}, base = null;
     Object.keys(m).forEach(function (s) { if (k(s) === k(share)) base = m[s]; });
     if (!base || !path) return null;
     return base.replace(/\/+$/, "") + "/" + String(path).split("/").filter(Boolean).map(encodeURIComponent).join("/");

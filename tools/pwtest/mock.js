@@ -6,7 +6,12 @@
   function nf() { return Promise.reject(Object.assign(new Error("nf"), { name: "NotFoundError" })); }
   function Dir(name) { this.kind = "directory"; this.name = name; this.c = {}; }
   function Fil(name, data, mt) { this.kind = "file"; this.name = name; this.data = data; this.mt = mt; }
-  Dir.prototype.getDirectoryHandle = function (n) { var e = this.c[n]; return e && e.kind === "directory" ? Promise.resolve(e) : nf(); };
+  Dir.prototype.getDirectoryHandle = function (n, o) {
+    var e = this.c[n];
+    if (e && e.kind === "directory") return Promise.resolve(e);
+    if (o && o.create) { e = this.c[n] = new Dir(n); return Promise.resolve(e); }
+    return nf();
+  };
   Dir.prototype.getFileHandle = function (n, o) { var e = this.c[n]; if (!e) { if (!(o && o.create)) return nf(); e = this.c[n] = new Fil(n, "", Date.now()); } return Promise.resolve(e); };
   Dir.prototype.values = async function* () {
     if (this.err) throw Object.assign(new Error("A requested file or directory could not be found at the time an operation was processed."), { name: this.err });
@@ -31,8 +36,16 @@
   }
   var tree = JSON.parse(sessionStorage.getItem("mocktree") || "{}"), rn = Object.keys(tree)[0] || "ESC_Share";
   var root = window.__root = build(rn, tree[rn] || {});
+  function picked() { try { var v = JSON.parse(sessionStorage.getItem("picked") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   window.showDirectoryPicker = function () { window.__log.push("picker"); return Promise.resolve(root); };
-  window.__hGet = function (s) { return Promise.resolve(sessionStorage.getItem("picked") === s ? root : undefined); };
-  window.__hSet = function (s) { sessionStorage.setItem("picked", s); return Promise.resolve(); };
+  window.__hGet = function (s) {
+    if (picked().indexOf(s) < 0) return Promise.resolve(undefined);
+    if (root.c[s] && root.c[s].kind === "directory") return Promise.resolve(root.c[s]);
+    return Promise.resolve(root);
+  };
+  window.__hSet = function (s) {
+    var list = picked(); if (list.indexOf(s) < 0) list.push(s);
+    sessionStorage.setItem("picked", JSON.stringify(list)); return Promise.resolve();
+  };
   window.open = function (u) { window.__log.push("open " + u.slice(0, 5)); };
 })();

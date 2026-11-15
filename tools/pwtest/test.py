@@ -11,23 +11,23 @@ URL = "http://127.0.0.1:8766/index.html"
 res = []
 def ok(n, c): res.append((n, bool(c))); print(("PASS " if c else "FAIL ") + n)
 ok("sw.js precache up to date", subprocess.run([sys.executable, os.path.join(ROOT, "tools/gen_precache.py"), "--check"]).returncode == 0)
-TREE = {"ESC_Share": {
-  "projecten": {
-    "Kentaur": {"D12345": {"Kentaur_FTS-E01_D12345_2026-01-02_1030.xml": [10, 300], "Kentaur_FTS-E01_D12345_2026-01-05_0900.PRD": [12, 100],
-                           "Kentaur_FTS-E01_D12345_info.pdf": [2000, 200], "Schuifdeur handleiding Janssens.PDF": [5000, 50]}},
-    "Kerberos": {"D777": {"Kerberos_TPB-E01_D777_2026-02-01_1200.dat": [7, 20], "Klant Dupont – Motor schéma.vsdx": [900, 10]},
-                 "TPB-M04": {"D900": {"config.kmc": [20, 4000], "params.eep": [15, 4100], "handleiding.pdf": [100, 4200], "extra.xml": [8, 4300]}}},
-    "Gallenschütz": {"ETS21": {"board.pdf": [30, 4400]}},
-    "ESC-param": {}},
-  "Algemeen": {"Firmware": {"ctrl_v2.mot": [100, 5], "readme.txt": [3, 1000]}, "~$lock.docx": [1, 1], "Thumbs.db": [1, 1],
-               "notes.tmp": [1, 1], "upload.bin.tmp.driveupload": [2, 1], "download.bin.tmp.drivedownload": [2, 1], "desktop.ini": [1, 1],
-               "vanished.pdf": [4, 10, "NotFoundError"], "locked.docx": [4, 10, "NotReadableError"], "denied.xlsx": [4, 10, "NotAllowedError"]},
-  "gone-dir": {"__throw": "NotFoundError"},
-  "looky-index.json": [5, 9999]}}
-ESA = {"app": "looky", "version": 1, "share": "ESA_Share", "generated": "2026-10-20T08:00:00Z", "count": 3, "entries": [
-  {"path": "Klanten/Peeters/Porte coulissante manuel.pdf", "name": "Porte coulissante manuel.pdf", "ext": ".pdf", "size": 1000, "lastModified": 1790000000000},
-  {"path": "Projecten/Revolving/E555/Revolving_KTV-4_E555_2026-03-01_0800.xml", "name": "Revolving_KTV-4_E555_2026-03-01_0800.xml", "ext": ".xml", "size": 5, "lastModified": 1760000000000, "family": "Revolving", "submodel": "KTV-4", "dossier": "E555"},
-  {"path": "Klanten/Peeters/param.eep", "name": "param.eep", "ext": ".eep", "size": 10, "lastModified": 1700000000000}]}
+TREE = {"TechTip - Documenten": {
+  "ESC_Share": {
+    "projecten": {
+      "Kentaur": {"D12345": {"Kentaur_FTS-E01_D12345_2026-01-02_1030.xml": [10, 300], "Kentaur_FTS-E01_D12345_2026-01-05_0900.PRD": [12, 100],
+                             "Kentaur_FTS-E01_D12345_info.pdf": [2000, 200], "Schuifdeur handleiding Janssens.PDF": [5000, 50]}},
+      "Kerberos": {"D777": {"Kerberos_TPB-E01_D777_2026-02-01_1200.dat": [7, 20], "Klant Dupont – Motor schéma.vsdx": [900, 10]},
+                   "TPB-M04": {"D900": {"config.kmc": [20, 4000], "params.eep": [15, 4100], "handleiding.pdf": [100, 4200], "extra.xml": [8, 4300]}}},
+      "Gallenschütz": {"ETS21": {"board.pdf": [30, 4400]}},
+      "ESC-param": {}},
+    "Algemeen": {"Firmware": {"ctrl_v2.mot": [100, 5], "readme.txt": [3, 1000]}, "~$lock.docx": [1, 1], "Thumbs.db": [1, 1],
+                 "notes.tmp": [1, 1], "upload.bin.tmp.driveupload": [2, 1], "download.bin.tmp.drivedownload": [2, 1], "desktop.ini": [1, 1],
+                 "vanished.pdf": [4, 10, "NotFoundError"], "locked.docx": [4, 10, "NotReadableError"], "denied.xlsx": [4, 10, "NotAllowedError"]},
+    "gone-dir": {"__throw": "NotFoundError"}},
+  "ESA_Share": {
+    "Klanten": {"Peeters": {"Porte coulissante manuel.pdf": [1000, 40], "param.eep": [10, 8000]}},
+    "Projecten": {"Revolving": {"E555": {"Revolving_KTV-4_E555_2026-03-01_0800.xml": [5, 3000]}}}},
+  "General": {"Upload": {}}}}
 VP = {"pc": dict(viewport={"width": 1366, "height": 800}),
       "iphone": dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3,
                      user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"),
@@ -73,21 +73,24 @@ with sync_playwright() as p:
     ok("pc: 'no index' hint", pg.is_visible("#idxNone"))
     pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
     ok("pc: picker used + index written", "picker" in pg.evaluate("__log") and "write looky-index.json" in pg.evaluate("__log"))
-    written = json.loads(pg.evaluate("__root.c['looky-index.json'].data"))
-    paths = {e["path"]: e for e in written["entries"]}
-    ok("pc: index share name + date + count", written["share"] == "ESC_Share" and written["generated"][:4] == "2026" and written["count"] == 13)
-    ok("pc: skips ~$, Thumbs.db, old index", not any("~$" in x or "Thumbs" in x or x == "looky-index.json" for x in paths))
-    ok("pc: skips OneDrive temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
-    ok("pc: summary after a partial scan", "13 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    e = paths["projecten/Kerberos/TPB-M04/D900/config.kmc"]
+    ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
+    written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
+    paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 2 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
+    ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
+    ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
+    ok("pc: version shown", pg.inner_text("#appVer") == "v2")
+    e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
-    e = paths["projecten/Gallenschütz/ETS21/board.pdf"]
+    e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
     ok("pc: Gallenschütz ETS21 stored", (e.get("family"), e.get("submodel")) == ("Gallenschütz", "ETS21"))
-    e = paths["projecten/Kentaur/D12345/Kentaur_FTS-E01_D12345_2026-01-05_0900.PRD"]
+    e = paths["ESC_Share/projecten/Kentaur/D12345/Kentaur_FTS-E01_D12345_2026-01-05_0900.PRD"]
     ok("pc: family/submodel/dossier from ESC_tool name", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kentaur", "FTS-E01", "D12345", ".prd"))
-    e = paths["projecten/Kentaur/D12345/Schuifdeur handleiding Janssens.PDF"]
+    e = paths["ESC_Share/projecten/Kentaur/D12345/Schuifdeur handleiding Janssens.PDF"]
     ok("pc: family/dossier from folder projecten/<F>/<D>", (e.get("family"), e.get("dossier"), e.get("submodel")) == ("Kentaur", "D12345", None))
-    e = paths["Algemeen/Firmware/ctrl_v2.mot"]; ok("pc: tolerant for unknown structure", "family" not in e and e["size"] == 100)
+    e = paths["ESC_Share/Algemeen/Firmware/ctrl_v2.mot"]; ok("pc: tolerant for unknown structure", "family" not in e and e["size"] == 100 and e["share"] == "ESC_Share")
+    e = paths["ESA_Share/Klanten/Peeters/param.eep"]; ok("pc: ESA entry keeps its share", e["share"] == "ESA_Share" and e["ext"] == ".eep")
     ok("pc: index info row", "ESC_Share: 13 bestanden" in pg.inner_text("#idxList"))
     P = lambda x: pg.evaluate("p=>LK.parse(p)", x)
     ok("parse: generic projecten-like (ESA names)", P("Projecten/Revolving/E555/sub/plan.pdf") == {"family": "Revolving", "dossier": "E555"})
@@ -135,7 +138,7 @@ with sync_playwright() as p:
     setq(pg, q="kentaur fts-e01", ftype="Parameter/Firmware")
     ok("pc: free input case-insensitive + Param filter (.PRD,.xml)", sorted(names(pg)) == ["Kentaur_FTS-E01_D12345_2026-01-02_1030.xml", "Kentaur_FTS-E01_D12345_2026-01-05_0900.PRD"])
     ok("pc: newest first", names(pg)[0].endswith(".PRD"))
-    setq(pg, ftype="Office"); ok("pc: Office filter (.PDF .pdf .vsdx .txt .xml excluded)", set(names(pg)) == {"Kentaur_FTS-E01_D12345_info.pdf", "Schuifdeur handleiding Janssens.PDF", "Klant Dupont – Motor schéma.vsdx", "readme.txt", "handleiding.pdf", "board.pdf"})
+    setq(pg, ftype="Office"); ok("pc: Office filter (.PDF .pdf .vsdx .txt .xml excluded)", set(names(pg)) == {"Kentaur_FTS-E01_D12345_info.pdf", "Schuifdeur handleiding Janssens.PDF", "Klant Dupont – Motor schéma.vsdx", "readme.txt", "handleiding.pdf", "board.pdf", "Porte coulissante manuel.pdf"})
     setq(pg, ftype="mot"); ok("pc: free typed extension", names(pg) == ["ctrl_v2.mot"])
     setq(pg, q="TS"); ok("pc: family TS is whole-word (no match in FTS-E01)", names(pg) == [])
     setq(pg, q="d777"); ok("pc: dossier in the one search field", len(names(pg)) == 2)
@@ -154,44 +157,44 @@ with sync_playwright() as p:
     pg.fill("#q", "kentaur"); pg.evaluate("() => { var u = document.querySelector('#q ~ .cbl'); if (u) u.hidden = true; }"); pg.click("#extParam"); pg.click("#clear"); pg.wait_for_timeout(200)
     ok("pc: Wissen clears the query and unticks extensions", pg.input_value("#q") == "" and pg.locator("#extBoxes input:checked").count() == 0)
     setq(pg, customer="porte"); ok("glossary: porte -> Schuifdeur (deur)", "Schuifdeur handleiding Janssens.PDF" in names(pg))
-    setq(pg, customer="sliding door"); ok("glossary: 'sliding door' -> Schuifdeur", names(pg) == ["Schuifdeur handleiding Janssens.PDF"])
-    setq(pg, customer="Tür manual"); ok("glossary: 'Tür manual' -> deur + handleiding", names(pg) == ["Schuifdeur handleiding Janssens.PDF"])
+    setq(pg, customer="sliding door"); ok("glossary: 'sliding door' -> Schuifdeur and porte coulissante", set(names(pg)) == {"Schuifdeur handleiding Janssens.PDF", "Porte coulissante manuel.pdf"})
+    setq(pg, customer="Tür manual"); ok("glossary: 'Tür manual' -> deur + handleiding", set(names(pg)) == {"Schuifdeur handleiding Janssens.PDF", "Porte coulissante manuel.pdf"})
     setq(pg, customer="moteur schema dupont"); ok("glossary+accents: moteur schema -> Motor schéma", names(pg) == ["Klant Dupont – Motor schéma.vsdx"])
     setq(pg, customer="JANSSENS"); ok("customer free text case-insensitive", names(pg) == ["Schuifdeur handleiding Janssens.PDF"])
     setq(pg, customer="xyzzy"); ok("no results message", "Geen resultaten" in pg.inner_text("#count"))
     setq(pg, customer="janssens"); pg.click("#res .open"); pg.wait_for_timeout(200)
     ok("pc: open file via handle", pg.evaluate("__opened") == "projecten/Kentaur/D12345/Schuifdeur handleiding Janssens.PDF")
-    ok("pc: result has Open, Download, OneDrive and copy", all(pg.locator("#res li.r").first.locator(c).count() == 1 for c in [".open", ".dl", "a.od", ".cp"]))
+    ok("pc: result has Open, Download, SharePoint and copy", all(pg.locator("#res li.r").first.locator(c).count() == 1 for c in [".open", ".dl", "a.sp", ".cp"]) and pg.inner_text("#res a.sp") == "Openen in SharePoint")
     pg.click("#res .dl"); pg.wait_for_timeout(200); ok("pc: download button works", pg.evaluate("__opened").endswith("Janssens.PDF"))
     # language memory
     pg.click("#lang button[data-l=fr]"); ok("lang: FR labels", "Mettre à jour l'index" in pg.inner_text("#btnUpdate") and pg.inner_text("#extAll") == "Tous" and pg.inner_text("#clear") == "Réinitialiser")
     pg.evaluate("sessionStorage.setItem('perm','prompt')"); pg.reload(); pg.wait_for_selector("body[data-ready='1']")
     ok("lang: FR remembered after reload", pg.evaluate("document.documentElement.lang") == "fr" and "modèle" in pg.get_attribute("#q", "placeholder"))
     ok("pc: index cached in IndexedDB after reload", "ESC_Share : 13 fichiers" in pg.inner_text("#idxList"))
-    ok("pc: permission prompt -> one-click renew button", "Autoriser l'accès : ESC_Share" in pg.inner_text(".idx .upd"))
-    pg.evaluate("__root.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
-    pg.click(".idx .upd"); pg.wait_for_timeout(500)
+    ok("pc: permission prompt -> one-click renew button", "Autoriser l'accès : ESC_Share" in pg.inner_text("#idxList"))
+    pg.evaluate("__root.c.ESC_Share.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.ESC_Share.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
+    pg.locator(".idx[data-share=ESC_Share] .upd").click(); pg.wait_for_timeout(500)
     ok("pc: renew asks permission + rescans", "request" in pg.evaluate("__log") and "ESC_Share : 14 fichiers" in pg.inner_text("#idxList"))
-    pg.click("#help button") if False else pg.click("#btnHelp"); ok("help FR", "iPhone / iPad" in pg.inner_text("#helpBody") and "Charger l'index" in pg.inner_text("#helpBody") and "ignorés" in pg.inner_text("#helpBody"))
-    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "overgeslagen" in pg.inner_text("#helpBody")); pg.click("#helpClose")
+    pg.click("#help button") if False else pg.click("#btnHelp"); ok("help FR", "iPhone / iPad" in pg.inner_text("#helpBody") and "Charger l'index" in pg.inner_text("#helpBody") and "ignorés" in pg.inner_text("#helpBody") and "SharePoint" in pg.inner_text("#helpBody") and "TechTip" in pg.inner_text("#helpBody") and "OneDrive" not in pg.inner_text("#helpBody"))
+    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "overgeslagen" in pg.inner_text("#helpBody") and "SharePoint" in pg.inner_text("#helpBody") and "General" in pg.inner_text("#helpBody") and "OneDrive" not in pg.inner_text("#helpBody")); pg.click("#helpClose")
     pg.screenshot(path="/workspace/looky_pc.png", full_page=True); ctx.close()
-    tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); f2 = os.path.join(tmp, "esa", "looky-index.json"); os.makedirs(os.path.dirname(f2))
-    json.dump(written, open(f1, "w")); json.dump(ESA, open(f2, "w")); bad = os.path.join(tmp, "bad.json"); open(bad, "w").write("{\"x\":1}")
+    tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); bad = os.path.join(tmp, "bad.json")
+    json.dump(written, open(f1, "w")); open(bad, "w").write("{\"x\":1}")
     # ---------------- iPhone ----------------
     ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     ok("iphone: no update button (no FS Access)", not pg.is_visible("#btnUpdate") and pg.is_visible("#btnLoad"))
     pg.set_input_files("#file", bad); pg.wait_for_timeout(300); ok("iphone: invalid file rejected", "geen geldig" in pg.inner_text("#msg"))
-    pg.set_input_files("#file", [f1, f2]); pg.wait_for_function("document.querySelectorAll('.idx').length==2")
-    ok("iphone: ESC + ESA indexes loaded via file input, dates shown", "ESA_Share: 3 bestanden – index van 20/10/2026" in pg.inner_text("#idxList") and "ESC_Share: 13" in pg.inner_text("#idxList"))
+    pg.set_input_files("#file", f1); pg.wait_for_function("document.querySelectorAll('.idx').length==2")
+    ok("iphone: combined General/Upload index loads both shares", "ESA_Share: 3" in pg.inner_text("#idxList") and "ESC_Share: 13" in pg.inner_text("#idxList"))
     setq(pg, customer="sliding door"); ok("iphone: search across ESC+ESA (glossary)", set(names(pg)) == {"Schuifdeur handleiding Janssens.PDF", "Porte coulissante manuel.pdf"})
     setq(pg, ftype="Parameter/Firmware", customer="peeters"); ok("iphone: .eep in param group", names(pg) == ["param.eep"])
     ok("iphone: no open button, copy button", pg.locator("#res .open").count() == 0 and pg.locator("#res .cp").count() == 1)
-    od = pg.get_attribute("#res a.od", "href"); ok("iphone: OneDrive link on result (_blank, noopener)", od == "https://dorma-my.sharepoint.com/personal/joachim_lust_dormakaba_com/Documents/ESA_Share/Klanten/Peeters/param.eep" and pg.get_attribute("#res a.od", "target") == "_blank" and pg.get_attribute("#res a.od", "rel") == "noopener" and pg.inner_text("#res a.od") == "Openen in OneDrive")
-    U = lambda sh, p: pg.evaluate("a=>LK.oneDriveUrl(a[0],a[1])", [sh, p])
-    ok("onedrive url: spaces/accents/#/% encoded per segment", U("ESC_Share", "projecten/Kentaur/D1/Klant Dupont – schéma #2 100%.pdf") == "https://dorma-my.sharepoint.com/personal/joachim_lust_dormakaba_com/Documents/ESC_Share/projecten/Kentaur/D1/Klant%20Dupont%20%E2%80%93%20sch%C3%A9ma%20%232%20100%25.pdf")
-    ok("onedrive url: share name case/dash tolerant", U("esc-share", "a b/c.txt") == "https://dorma-my.sharepoint.com/personal/joachim_lust_dormakaba_com/Documents/ESC_Share/a%20b/c.txt" and U("ESA SHARE", "x") == "https://dorma-my.sharepoint.com/personal/joachim_lust_dormakaba_com/Documents/ESA_Share/x")
-    ok("onedrive url: unknown share -> none", U("Other_Share", "x.pdf") is None)
+    od = pg.get_attribute("#res a.sp", "href"); ok("iphone: SharePoint link on result (_blank, noopener)", od == "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share/Klanten/Peeters/param.eep" and pg.get_attribute("#res a.sp", "target") == "_blank" and pg.get_attribute("#res a.sp", "rel") == "noopener" and pg.inner_text("#res a.sp") == "Openen in SharePoint")
+    U = lambda sh, p: pg.evaluate("a=>LK.sharePointUrl(a[0],a[1])", [sh, p])
+    ok("sharepoint url: spaces/accents/#/% encoded per segment", U("ESC_Share", "projecten/Kentaur/D1/Klant Dupont – schéma #2 100%.pdf") == "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESC_Share/projecten/Kentaur/D1/Klant%20Dupont%20%E2%80%93%20sch%C3%A9ma%20%232%20100%25.pdf")
+    ok("sharepoint url: share name case/dash tolerant", U("esc-share", "a b/c.txt") == "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESC_Share/a%20b/c.txt" and U("ESA SHARE", "x") == "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share/x")
+    ok("sharepoint url: unknown share -> none", U("Other_Share", "x.pdf") is None)
     pg.click("#res .cp"); ok("iphone: copy path", pg.evaluate("__copied") == "ESA_Share/Klanten/Peeters/param.eep")
     pg.uncheck(".idx[data-share=ESA_Share] input"); setq(pg, customer="sliding door"); ok("iphone: disable ESA index", names(pg) == ["Schuifdeur handleiding Janssens.PDF"])
     pg.check(".idx[data-share=ESA_Share] input"); pg.click("#q"); fl = pg.eval_on_selector_all("#q ~ .cbl li b", "e=>e.map(x=>x.textContent)")
@@ -207,12 +210,12 @@ with sync_playwright() as p:
     ctx = b.new_context(**VP["ipad"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     pg.wait_for_function("navigator.serviceWorker.ready.then(()=>true)", timeout=10000); pg.reload(); pg.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
-    pg.set_input_files("#file", f2); pg.wait_for_selector(".idx")
+    pg.set_input_files("#file", f1); pg.wait_for_selector(".idx")
     n = pg.evaluate("caches.keys().then(k=>caches.open(k[0])).then(c=>c.keys()).then(r=>r.length)"); ok("ipad: precache filled (%d)" % n, n >= 17)
     ctx.set_offline(True); pg.reload(); pg.wait_for_selector("body[data-ready='1']", timeout=10000)
     ok("ipad offline: app loads, Offline badge", pg.is_visible("#off"))
     ok("ipad offline: cached index available", "ESA_Share: 3" in pg.inner_text("#idxList"))
-    setq(pg, customer="porte"); ok("ipad offline: search works", names(pg) == ["Porte coulissante manuel.pdf"])
+    setq(pg, customer="porte"); ok("ipad offline: search works", set(names(pg)) == {"Porte coulissante manuel.pdf", "Schuifdeur handleiding Janssens.PDF"})
     w = pg.evaluate("document.documentElement.scrollWidth"); ok("ipad: no horizontal overflow", w <= 820)
     pg.screenshot(path="/workspace/looky_ipad.png", full_page=True); ctx.close()
     b.close()

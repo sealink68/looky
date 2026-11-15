@@ -2,7 +2,7 @@
 "use strict";
 (function (LK) {
   var C = LK.CFG, $ = function (id) { return document.getElementById(id); };
-  var lang = LK.pref("lang") === "fr" ? "fr" : "nl", IX = {}, HANDLES = {}, FS = typeof window.showDirectoryPicker === "function";
+  var lang = LK.pref("lang") === "fr" ? "fr" : "nl", IX = {}, HANDLES = {}, LIB = null, FS = typeof window.showDirectoryPicker === "function";
   function t(k, a) { var s = LK.T[lang][k] || k; return a ? s.replace(/\{(\w+)\}/g, function (_, x) { return a[x] != null ? a[x] : ""; }) : s; }
   LK.t = t;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -42,11 +42,11 @@
       if (Date.now() - new Date(ix.generated) > 30 * 864e5) { sp.textContent += " – " + t("idxOld"); sp.className = "old"; }
       lab.appendChild(cb); lab.appendChild(sp); row.appendChild(lab);
       var h = HANDLES[s];
-      if (FS && h) {
+      if (FS && (LIB || h)) {
         var b = document.createElement("button"); b.type = "button"; b.className = "sm upd";
-        var ok = await permOk(h, false);
+        var ok = await permOk(LIB || h, false);
         b.textContent = ok ? "🔄" : t("idxRenew", { s: s }); b.title = t("idxUpdate");
-        b.addEventListener("click", (function (h) { return function () { build(h); }; })(h));
+        b.addEventListener("click", function () { build(LIB); });
         row.appendChild(b);
       }
       var d = document.createElement("button"); d.type = "button"; d.className = "sm del"; d.textContent = "✕"; d.title = t("idxDel");
@@ -55,21 +55,40 @@
     }
   }
   async function store(ix) {
-    ix.entries.forEach(function (e) { delete e._h; delete e._g; });
+    ix.entries.forEach(function (e) { delete e._h; delete e._g; delete e._s; });
     IX[ix.share] = ix; await LK.idbSet("ix:" + ix.share, ix);
     renderIdx(); run();
   }
-  async function build(h) {
+  /* Combined TechTip file (entries carry .share) is split so each share can still be switched off. */
+  async function storeAll(o) {
+    var by = {}, i, e, s, keys;
+    for (i = 0; i < o.entries.length; i++) {
+      e = o.entries[i]; s = e.share || o.share;
+      if (!s) continue;
+      (by[s] = by[s] || []).push(e);
+    }
+    keys = Object.keys(by);
+    if (!keys.length) { if (o.share) { o.count = o.entries.length; return store(o); } return; }
+    for (i = 0; i < keys.length; i++) {
+      s = keys[i];
+      await store({ app: "looky", version: o.version || C.VERSION, share: s, generated: o.generated, count: by[s].length, entries: by[s] });
+    }
+  }
+  async function build(root) {
     try {
-      if (!h) { if (!FS) { msg(t("noFs"), true); return; } h = await window.showDirectoryPicker({ id: "looky", mode: "readwrite" }); }
-      if (!(await permOk(h, true))) { msg(t("idxErr", { e: "permission" }), true); return; }
-      HANDLES[h.name] = h; await LK.hSet(h.name, h);
+      if (!root) { if (!FS) { msg(t("noFs"), true); return; } root = await window.showDirectoryPicker({ id: "looky-techtip", mode: "readwrite" }); }
+      if (!(await permOk(root, true))) { msg(t("idxErr", { e: "permission" }), true); return; }
+      LIB = root; await LK.hSet(C.LIB, root);
       msg(t("idxBusy", { n: 0 }));
-      var ix = await LK.scan(h, function (n) { msg(t("idxBusy", { n: n })); });
-      var sum = { s: h.name, f: C.INDEX, n: ix.count, k: ix.skipped || 0 };
-      try { await LK.writeIndex(h, ix); msg(t("idxDone", sum)); }
+      var ix = await LK.scanLibrary(root, function (n) { msg(t("idxBusy", { n: n })); });
+      for (var i = 0; i < ix.shares.length; i++) {
+        var name = ix.shares[i];
+        try { HANDLES[name] = await root.getDirectoryHandle(name); await LK.hSet(name, HANDLES[name]); } catch (e) {}
+      }
+      var sum = { f: C.INDEX, n: ix.count, k: ix.skipped || 0 };
+      try { await LK.writeIndex(root, ix); msg(t("idxDone", sum)); }
       catch (e) { msg(t("idxWriteErr", { e: e.message || e }) + " " + t("idxSum", sum), true); }
-      await store(ix);
+      await storeAll(ix);
     } catch (e) { if (e && e.name === "AbortError") return; msg(t("idxErr", { e: (e && e.message) || e }), true); }
   }
   function loadFiles(files) {
@@ -77,8 +96,12 @@
       f.text().then(function (txt) {
         var o; try { o = JSON.parse(txt); } catch (e) { o = null; }
         if (!LK.validIndex(o)) { msg(t("idxBad"), true); return; }
-        o.count = o.entries.length;
-        return store(o).then(function () { msg(t("idxLoaded", { s: o.share, n: o.count, d: fmtDate(o.generated) })); });
+        var shares = {};
+        o.entries.forEach(function (e) { if (e.share || o.share) shares[e.share || o.share] = 1; });
+        var names = Object.keys(shares);
+        return storeAll(o).then(function () {
+          msg(t("idxLoaded", { s: names.join(" + ") || o.share, n: o.entries.length, d: fmtDate(o.generated) }));
+        });
       });
     });
   }
@@ -215,8 +238,8 @@
         a.appendChild(btn(t("open"), "open", function () { openFile(e, false); }));
         a.appendChild(btn(t("download"), "dl", function () { openFile(e, true); }));
       }
-      var od = LK.oneDriveUrl(e.share, e.path);
-      if (od) { var l = document.createElement("a"); l.className = "sm od"; l.href = od; l.target = "_blank"; l.rel = "noopener"; l.textContent = t("onedrive"); a.appendChild(l); }
+      var sp = LK.sharePointUrl(e.share, e.path);
+      if (sp) { var l = document.createElement("a"); l.className = "sm sp"; l.href = sp; l.target = "_blank"; l.rel = "noopener"; l.textContent = t("sharepoint"); a.appendChild(l); }
       a.appendChild(btn(t("copy"), "cp", function (b) { copy(e.share + "/" + e.path, b); }));
       res.appendChild(li);
     });
@@ -265,7 +288,9 @@
         if (k.indexOf("ix:") === 0) { var o = await LK.idbGet(k); if (LK.validIndex(o)) IX[o.share] = o; }
       }
     } catch (e) {}
-    for (var s of C.SHARES.concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h) HANDLES[s] = h; } catch (e) {} }
+    try { LIB = await LK.hGet(C.LIB); } catch (e) {}
+    for (var s of C.SHARES.concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h && h !== LIB) HANDLES[s] = h; } catch (e2) {} }
+    if ($("appVer")) $("appVer").textContent = "v" + C.VERSION;
     applyLang(); run();
     document.body.dataset.ready = "1";
     if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});

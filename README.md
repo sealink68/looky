@@ -1,6 +1,7 @@
 # Looky
-Static web app (dormakaba Belgium, owner Joachim) to search files in the OneDrive-synced shares **ESC_Share** and **ESA_Share**.
+Static web app (dormakaba Belgium, owner Joachim) to search files in the SharePoint TechTip library, folders **ESC_Share** and **ESA_Share**.
 Target: https://sealink68.github.io/looky/ · Same style/architecture as ESC_tool (separate html/css/js, offline service worker, manifest, NL/FR).
+Techs sync the TechTip library themselves first, including **General**. The local folder is `dormakaba Group\TechTip - Documenten` (NL) or `TechTip - Documents` (FR/EN).
 
 ## Files
 - `index.html`, `css/app.css`
@@ -13,9 +14,11 @@ Target: https://sealink68.github.io/looky/ · Same style/architecture as ESC_too
 - `manifest.webmanifest`, `icons/`
 - `tools/pwtest/` – Playwright tests (`/workspace/pwenv/bin/python tools/pwtest/test.py`)
 
-## Index format (`looky-index.json` in the share root)
-`{app:"looky", version:1, share, generated (ISO), count, entries:[{path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
-family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Family/sub-model comboboxes = ESC_tool list + values learned from the active indexes (ESA).
+## Index format (`General/Upload/looky-index.json`, one file for both shares)
+Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
+`{app:"looky", version:2, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], entries:[{share, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
+Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder.
+family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Suggestions = families and models found in the loaded index.
 
 ## Logo / icons
 `icons/dormakaba-logo.svg` (standard blue/red) and `icons/dormakaba-logo-black.svg` are the official wordmark taken unchanged from https://www.dormakaba.com/be-nl/icons/sprite-logos.svg. PNG icons (192/512, maskable 192/512 with 72% safe zone, apple-touch 180) and `favicon.ico` are rendered from it on white.

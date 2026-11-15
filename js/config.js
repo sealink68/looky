@@ -3,19 +3,26 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
+  VERSION: 2,
   URL: "https://sealink68.github.io/looky/",
-  INDEX: "looky-index.json",         // written in the root of each share
+  INDEX: "looky-index.json",         // one combined file for ESC + ESA
+  LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
+  UPLOAD: ["General", "Upload"],     // General/Upload/looky-index.json inside the TechTip library
+  INDEX_WEB: "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json",
   SUBDIR: "projecten",               // ESC_tool working folder: projecten/<Family>/<Dossier>/
   CONTAINERS: ["projecten", "projects", "projets", "projekte", "dossiers"], // normalised; "projecten-like" folders
   SHARES: ["ESC_Share", "ESA_Share"],
-  /* OneDrive web folders of the shares (owner's OneDrive, shared with technicians); key = index 'share' name,
-     matched case-insensitive and tolerant of "-"/" "/"_" (ESC-Share = ESC_Share). Unknown share -> no OneDrive button. */
-  ONEDRIVE: {
-    "ESC_Share": "https://dorma-my.sharepoint.com/personal/joachim_lust_dormakaba_com/Documents/ESC_Share",
-    "ESA_Share": "https://dorma-my.sharepoint.com/personal/joachim_lust_dormakaba_com/Documents/ESA_Share"
+  /* SharePoint TechTip folders. Key = index entry share name, matched case-insensitive and
+     tolerant of "-"/" "/"_" (ESC-Share = ESC_Share). Unknown share -> no SharePoint button.
+     Local sync (techs sync the library, including General, themselves):
+     %USERPROFILE%\dormakaba Group\TechTip - Documenten\General\Upload\looky-index.json
+     (FR/EN clients: TechTip - Documents). */
+  SHAREPOINT: {
+    "ESC_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESC_Share",
+    "ESA_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share"
   },
   MAX_RESULTS: 300,
-  /* hidden, Office locks, OneDrive sync temps, and Windows junk — not real share files */
+  /* hidden, Office locks, cloud-sync temps, and Windows junk — not real share files */
   SKIP: /^(?:~\$|\.|desktop\.ini$|thumbs\.db$)|(?:\.tmp(?:\.drivedownload|\.driveupload)?$)/i
 };
 LK.EXT = {
@@ -58,10 +65,10 @@ LK.GLOSSARY = [
 LK.T = {
   nl: {
     title: "Looky", sub: "Bestanden zoeken in ESC_Share / ESA_Share", offline: "Offline", help: "Help", close: "Sluiten",
-    idxH: "Indexen", idxNone: "Nog geen index geladen. PC: ‘Index bijwerken’. iPhone/iPad: ‘Index laden’ en kies looky-index.json in de share (Bestanden → OneDrive).",
+    idxH: "Indexen", idxNone: "Nog geen index geladen. PC: ‘Index bijwerken’. iPhone/iPad: ‘Index laden’ en kies looky-index.json in TechTip/General/Upload.",
     idxUpdate: "🔄 Index bijwerken", idxLoad: "📂 Index laden (looky-index.json)", idxRenew: "🔓 Toegang toestaan: {s}",
     idxInfo: "{s}: {n} bestanden – index van {d}", idxUse: "Gebruiken", idxDel: "Verwijderen",
-    idxBusy: "Bezig met scannen… {n} bestanden", idxDone: "Index geschreven: {s}\\{f}. {n} bestanden geïndexeerd, {k} overgeslagen.",
+    idxBusy: "Bezig met scannen… {n} bestanden", idxDone: "Index geschreven: General\\Upload\\{f}. {n} bestanden geïndexeerd, {k} overgeslagen.",
     idxSum: "{n} bestanden geïndexeerd, {k} overgeslagen.",
     idxWriteErr: "Index gemaakt maar niet kunnen schrijven: {e}", idxErr: "Fout: {e}", idxBad: "Dit is geen geldig looky-index.json-bestand.",
     idxLoaded: "Index geladen: {s} ({n} bestanden, {d}).", idxOld: "Let op: index ouder dan 30 dagen.",
@@ -69,7 +76,7 @@ LK.T = {
     q: "Zoeken", phQ: "familie, model, dossier, klant…", ftype: "Bestandstype",
     tAll: "Alle", tParam: "Parameter/Firmware", tOffice: "Office",
     search: "Zoeken", clear: "Wissen", results: "{n} resultaten", resultsMax: "{n} resultaten (eerste {m} getoond)", noRes: "Geen resultaten.",
-    open: "Openen", download: "Downloaden", copy: "Pad kopiëren", onedrive: "Openen in OneDrive", copied: "Gekopieerd!", needPc: "Openen: zoek dit pad in de OneDrive-app.",
+    open: "Openen", download: "Downloaden", copy: "Pad kopiëren", sharepoint: "Openen in SharePoint", copied: "Gekopieerd!", needPc: "Openen: zoek dit pad in de gesynchroniseerde TechTip-map.",
     notFound: "Bestand niet gevonden (index verouderd?).",
     helpTxt: [
       "## Zoeken",
@@ -79,27 +86,27 @@ LK.T = {
       "• Vrije tekst vindt ook vertalingen: ‘deur’ vindt ook ‘porte’, ‘door’, ‘Tür’. Hoofdletters en accenten maken niet uit.",
       "• Resultaten: nieuwste eerst, terwijl je typt.",
       "## Index (PC)",
-      "1. Open Looky in Chrome op een PC met OneDrive (ESC_Share/ESA_Share ‘Altijd op dit apparaat behouden’).",
-      "2. Klik ‘Index bijwerken’ en kies de hoofdmap van de share. Looky onthoudt de map; na herstart volstaat één klik op ‘Toegang toestaan’.",
-      "3. Looky schrijft looky-index.json in de hoofdmap; OneDrive verspreidt het naar iedereen. Iedereen met een PC mag de index bijwerken.",
-      "• Tijdelijke OneDrive-bestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
+      "1. Synchroniseer eerst zelf de SharePoint-bibliotheek TechTip, inclusief de map General. Lokaal heet ze ‘TechTip - Documenten’ of, op een FR/EN-pc, ‘TechTip - Documents’ (onder dormakaba Group).",
+      "2. Klik ‘Index bijwerken’ en kies die hoofdmap. Looky onthoudt ze; na herstart volstaat één klik op ‘Toegang toestaan’.",
+      "3. Looky scant ESC_Share en ESA_Share en schrijft één gezamenlijke index naar General\\Upload\\looky-index.json. In ESC_Share en ESA_Share zelf wordt niets geschreven.",
+      "• Tijdelijke synchronisatiebestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
-      "• ‘Openen in OneDrive’ (alle toestellen) opent het bestand in de browser/OneDrive-app; dit vraagt internet en toegang tot de gedeelde map.",
+      "• ‘Openen in SharePoint’ (alle toestellen) opent het bestand in de browser; dit vraagt internet en toegang tot TechTip.",
       "## iPhone / iPad",
-      "1. Zorg dat de OneDrive-app geïnstalleerd is en de share zichtbaar is in Bestanden.",
-      "2. Tik ‘Index laden’ en kies looky-index.json in de hoofdmap van ESC_Share en/of ESA_Share.",
+      "1. De bibliotheek TechTip moet gesynchroniseerd zijn, inclusief General.",
+      "2. Tik ‘Index laden’ en kies looky-index.json in General/Upload (niet in ESC_Share of ESA_Share).",
       "3. De index blijft bewaard en werkt offline. Laad hem af en toe opnieuw voor de nieuwste stand (datum staat bij de index).",
-      "4. Openen: kopieer het pad en zoek het bestand in de OneDrive-app.",
+      "4. Openen: kopieer het pad of tik ‘Openen in SharePoint’.",
       "## Offline",
       "• Open Looky één keer met internet (of installeer: Chrome-installatie-icoon / Safari → Deel → Zet op beginscherm). Daarna werkt alles offline."
     ]
   },
   fr: {
     title: "Looky", sub: "Rechercher des fichiers dans ESC_Share / ESA_Share", offline: "Hors ligne", help: "Aide", close: "Fermer",
-    idxH: "Index", idxNone: "Aucun index chargé. PC : « Mettre à jour l'index ». iPhone/iPad : « Charger l'index » et choisissez looky-index.json dans le partage (Fichiers → OneDrive).",
+    idxH: "Index", idxNone: "Aucun index chargé. PC : « Mettre à jour l'index ». iPhone/iPad : « Charger l'index » et choisissez looky-index.json dans TechTip/General/Upload.",
     idxUpdate: "🔄 Mettre à jour l'index", idxLoad: "📂 Charger l'index (looky-index.json)", idxRenew: "🔓 Autoriser l'accès : {s}",
     idxInfo: "{s} : {n} fichiers – index du {d}", idxUse: "Utiliser", idxDel: "Supprimer",
-    idxBusy: "Analyse en cours… {n} fichiers", idxDone: "Index écrit : {s}\\{f}. {n} fichiers indexés, {k} ignorés.",
+    idxBusy: "Analyse en cours… {n} fichiers", idxDone: "Index écrit : General\\Upload\\{f}. {n} fichiers indexés, {k} ignorés.",
     idxSum: "{n} fichiers indexés, {k} ignorés.",
     idxWriteErr: "Index créé mais impossible de l'écrire : {e}", idxErr: "Erreur : {e}", idxBad: "Ce n'est pas un fichier looky-index.json valide.",
     idxLoaded: "Index chargé : {s} ({n} fichiers, {d}).", idxOld: "Attention : index de plus de 30 jours.",
@@ -107,7 +114,7 @@ LK.T = {
     q: "Rechercher", phQ: "famille, modèle, dossier, client…", ftype: "Type de fichier",
     tAll: "Tous", tParam: "Paramètre/Firmware", tOffice: "Office",
     search: "Rechercher", clear: "Réinitialiser", results: "{n} résultats", resultsMax: "{n} résultats ({m} premiers affichés)", noRes: "Aucun résultat.",
-    open: "Ouvrir", download: "Télécharger", copy: "Copier le chemin", onedrive: "Ouvrir dans OneDrive", copied: "Copié !", needPc: "Ouvrir : cherchez ce chemin dans l'app OneDrive.",
+    open: "Ouvrir", download: "Télécharger", copy: "Copier le chemin", sharepoint: "Ouvrir dans SharePoint", copied: "Copié !", needPc: "Ouvrir : cherchez ce chemin dans le dossier TechTip synchronisé.",
     notFound: "Fichier introuvable (index périmé ?).",
     helpTxt: [
       "## Rechercher",
@@ -117,17 +124,17 @@ LK.T = {
       "• Le texte libre trouve aussi les traductions : « porte » trouve aussi « deur », « door », « Tür ». Majuscules et accents sans importance.",
       "• Résultats : les plus récents d'abord, pendant la saisie.",
       "## Index (PC)",
-      "1. Ouvrez Looky dans Chrome sur un PC avec OneDrive (ESC_Share/ESA_Share « Toujours conserver sur cet appareil »).",
-      "2. Cliquez « Mettre à jour l'index » et choisissez le dossier racine du partage. Looky retient le dossier ; après redémarrage, un clic sur « Autoriser l'accès » suffit.",
-      "3. Looky écrit looky-index.json à la racine ; OneDrive le diffuse à tous. Toute personne avec un PC peut mettre l'index à jour.",
-      "• Les fichiers temporaires OneDrive (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
+      "1. Synchronisez d'abord vous-même la bibliothèque SharePoint TechTip, y compris le dossier General. En local elle s'appelle « TechTip - Documents » ou, sur un PC NL, « TechTip - Documenten » (sous dormakaba Group).",
+      "2. Cliquez « Mettre à jour l'index » et choisissez ce dossier racine. Looky le retient ; après redémarrage, un clic sur « Autoriser l'accès » suffit.",
+      "3. Looky analyse ESC_Share et ESA_Share et écrit un seul index commun dans General\\Upload\\looky-index.json. Rien n'est écrit dans ESC_Share ni ESA_Share.",
+      "• Les fichiers temporaires de synchronisation (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
-      "• « Ouvrir dans OneDrive » (tous les appareils) ouvre le fichier dans le navigateur/l'app OneDrive ; il faut internet et l'accès au dossier partagé.",
+      "• « Ouvrir dans SharePoint » (tous les appareils) ouvre le fichier dans le navigateur ; il faut internet et l'accès à TechTip.",
       "## iPhone / iPad",
-      "1. Installez l'app OneDrive ; le partage doit être visible dans Fichiers.",
-      "2. Touchez « Charger l'index » et choisissez looky-index.json à la racine d'ESC_Share et/ou d'ESA_Share.",
+      "1. La bibliothèque TechTip doit être synchronisée, y compris General.",
+      "2. Touchez « Charger l'index » et choisissez looky-index.json dans General/Upload (pas dans ESC_Share ni ESA_Share).",
       "3. L'index reste enregistré et fonctionne hors ligne. Rechargez-le de temps en temps (la date est affichée).",
-      "4. Ouvrir : copiez le chemin et cherchez le fichier dans l'app OneDrive.",
+      "4. Ouvrir : copiez le chemin ou touchez « Ouvrir dans SharePoint ».",
       "## Hors ligne",
       "• Ouvrez Looky une fois avec Internet (ou installez-la : icône d'installation Chrome / Safari → Partager → Sur l'écran d'accueil). Ensuite tout fonctionne hors ligne."
     ]
