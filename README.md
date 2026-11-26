@@ -1,7 +1,7 @@
 # Looky
 Static web app (dormakaba Belgium, owner Joachim) to search files in the SharePoint TechTip library, folders **ESC_Share** and **ESA_Share**.
 Target: https://sealink68.github.io/looky/ · Same style/architecture as ESC_tool (separate html/css/js, offline service worker, manifest, NL/FR).
-Techs sync the TechTip library themselves first, including **General**. The local folder is `dormakaba Group\TechTip - Documenten` (NL) or `TechTip - Documents` (FR/EN).
+Techs sync the TechTip library themselves first, including **General**. On every PC the local folder is `dormakaba Group\TechTip - Documenten`, the same name regardless of the Windows language, because it follows the SharePoint library name.
 
 ## Files
 - `index.html`, `css/app.css`
@@ -16,7 +16,7 @@ Techs sync the TechTip library themselves first, including **General**. The loca
 
 ## Index format (`General/Upload/looky-index.json`, one file for both shares)
 Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
-`{app:"looky", version:2, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], entries:[{share, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
+`{app:"looky", version:3, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], entries:[{share, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
 Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder.
 family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Suggestions = families and models found in the loaded index.
 

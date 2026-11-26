@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 2,
+  VERSION: 3,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -14,9 +14,9 @@ LK.CFG = {
   SHARES: ["ESC_Share", "ESA_Share"],
   /* SharePoint TechTip folders. Key = index entry share name, matched case-insensitive and
      tolerant of "-"/" "/"_" (ESC-Share = ESC_Share). Unknown share -> no SharePoint button.
-     Local sync (techs sync the library, including General, themselves):
-     %USERPROFILE%\dormakaba Group\TechTip - Documenten\General\Upload\looky-index.json
-     (FR/EN clients: TechTip - Documents). */
+     Local sync (techs sync the library, including General, themselves). The folder is named
+     TechTip - Documenten on every PC, because it follows the SharePoint library name:
+     %USERPROFILE%\dormakaba Group\TechTip - Documenten\General\Upload\looky-index.json */
   SHAREPOINT: {
     "ESC_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESC_Share",
     "ESA_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share"
@@ -86,17 +86,18 @@ LK.T = {
       "• Vrije tekst vindt ook vertalingen: ‘deur’ vindt ook ‘porte’, ‘door’, ‘Tür’. Hoofdletters en accenten maken niet uit.",
       "• Resultaten: nieuwste eerst, terwijl je typt.",
       "## Index (PC)",
-      "1. Synchroniseer eerst zelf de SharePoint-bibliotheek TechTip, inclusief de map General. Lokaal heet ze ‘TechTip - Documenten’ of, op een FR/EN-pc, ‘TechTip - Documents’ (onder dormakaba Group).",
+      "1. Synchroniseer eerst zelf de SharePoint-bibliotheek TechTip, inclusief de map General. Op elke pc heet de lokale map ‘TechTip - Documenten’ (onder dormakaba Group), dezelfde naam ongeacht de taal van Windows.",
       "2. Klik ‘Index bijwerken’ en kies die hoofdmap. Looky onthoudt ze; na herstart volstaat één klik op ‘Toegang toestaan’.",
       "3. Looky scant ESC_Share en ESA_Share en schrijft één gezamenlijke index naar General\\Upload\\looky-index.json. In ESC_Share en ESA_Share zelf wordt niets geschreven.",
       "• Tijdelijke synchronisatiebestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
       "• ‘Openen in SharePoint’ (alle toestellen) opent het bestand in de browser; dit vraagt internet en toegang tot TechTip.",
       "## iPhone / iPad",
-      "1. De bibliotheek TechTip moet gesynchroniseerd zijn, inclusief General.",
-      "2. Tik ‘Index laden’ en kies looky-index.json in General/Upload (niet in ESC_Share of ESA_Share).",
-      "3. De index blijft bewaard en werkt offline. Laad hem af en toe opnieuw voor de nieuwste stand (datum staat bij de index).",
-      "4. Openen: kopieer het pad of tik ‘Openen in SharePoint’.",
+      "1. Eenmalig: installeer de Microsoft OneDrive-app en meld aan met het dormakaba-account. Zet in de app Bestanden (Fichiers) OneDrive aan als locatie: Bladeren (Parcourir) > … > Wijzig (Modifier) > OneDrive aan.",
+      "2. Tik ‘📂 Index laden’ (Charger l'index).",
+      "3. Kies OneDrive > TechTip (onder Gedeeld/Bibliotheken – Partagé/Bibliothèques) > General > Upload > looky-index.json. Niet in ESC_Share of ESA_Share.",
+      "4. De index blijft op het toestel en zoeken werkt offline. ‘Openen in SharePoint’ (Ouvrir dans SharePoint) heeft internet nodig.",
+      "5. Laad de index af en toe opnieuw. Looky waarschuwt als hij ouder is dan 30 dagen.",
       "## Offline",
       "• Open Looky één keer met internet (of installeer: Chrome-installatie-icoon / Safari → Deel → Zet op beginscherm). Daarna werkt alles offline."
     ]
@@ -124,17 +125,18 @@ LK.T = {
       "• Le texte libre trouve aussi les traductions : « porte » trouve aussi « deur », « door », « Tür ». Majuscules et accents sans importance.",
       "• Résultats : les plus récents d'abord, pendant la saisie.",
       "## Index (PC)",
-      "1. Synchronisez d'abord vous-même la bibliothèque SharePoint TechTip, y compris le dossier General. En local elle s'appelle « TechTip - Documents » ou, sur un PC NL, « TechTip - Documenten » (sous dormakaba Group).",
+      "1. Synchronisez d'abord vous-même la bibliothèque SharePoint TechTip, y compris le dossier General. Sur chaque PC le dossier local s'appelle « TechTip - Documenten » (sous dormakaba Group) : le même nom, quelle que soit la langue de Windows.",
       "2. Cliquez « Mettre à jour l'index » et choisissez ce dossier racine. Looky le retient ; après redémarrage, un clic sur « Autoriser l'accès » suffit.",
       "3. Looky analyse ESC_Share et ESA_Share et écrit un seul index commun dans General\\Upload\\looky-index.json. Rien n'est écrit dans ESC_Share ni ESA_Share.",
       "• Les fichiers temporaires de synchronisation (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
       "• « Ouvrir dans SharePoint » (tous les appareils) ouvre le fichier dans le navigateur ; il faut internet et l'accès à TechTip.",
       "## iPhone / iPad",
-      "1. La bibliothèque TechTip doit être synchronisée, y compris General.",
-      "2. Touchez « Charger l'index » et choisissez looky-index.json dans General/Upload (pas dans ESC_Share ni ESA_Share).",
-      "3. L'index reste enregistré et fonctionne hors ligne. Rechargez-le de temps en temps (la date est affichée).",
-      "4. Ouvrir : copiez le chemin ou touchez « Ouvrir dans SharePoint ».",
+      "1. Une fois : installez l'app Microsoft OneDrive et connectez-vous avec le compte dormakaba. Dans l'app Fichiers (Bestanden), activez OneDrive comme emplacement : Parcourir (Bladeren) > … > Modifier (Wijzig) > OneDrive aan.",
+      "2. Touchez « 📂 Charger l'index » (Index laden).",
+      "3. Choisissez OneDrive > TechTip (sous Partagé/Bibliothèques – Gedeeld/Bibliotheken) > General > Upload > looky-index.json. Pas dans ESC_Share ni ESA_Share.",
+      "4. L'index reste sur l'appareil et la recherche fonctionne hors ligne. « Ouvrir dans SharePoint » (Openen in SharePoint) nécessite Internet.",
+      "5. Rechargez l'index de temps en temps. Looky avertit lorsqu'il a plus de 30 jours.",
       "## Hors ligne",
       "• Ouvrez Looky une fois avec Internet (ou installez-la : icône d'installation Chrome / Safari → Partager → Sur l'écran d'accueil). Ensuite tout fonctionne hors ligne."
     ]
