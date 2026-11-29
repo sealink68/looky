@@ -16,8 +16,8 @@ Techs sync the TechTip library themselves first, including **General**. On every
 
 ## Index format (`General/Upload/looky-index.json`, one file for both shares)
 Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
-`{app:"looky", version:4, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], entries:[{share, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
-Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder.
+`{app:"looky", version:5, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], sources:["techtip","egnyte"], entries:[{share, source?, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
+Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder. Egnyte manuals are the same file, with `source:"egnyte"` and `share:"egnyte"`. Entries without `source` are TechTip. `LK.CFG.EGNYTE.WEB` is the verified folder view (`index.do#storage/files/1/…?p=`). A file link opens that file's parent folder; a direct file link is not used.
 family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Suggestions = families and models found in the loaded index.
 
 ## Logo / icons

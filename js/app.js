@@ -4,6 +4,7 @@
   var C = LK.CFG, $ = function (id) { return document.getElementById(id); };
   var savedLang = LK.pref("lang");
   var lang = savedLang === "fr" || savedLang === "nl" ? savedLang : techLang(), IX = {}, HANDLES = {}, LIB = null, FS = typeof window.showDirectoryPicker === "function";
+  var srcFilter = "all", egnyteCancel = false, egnyteBusy = false, lastTechSkip = 0, lastEgSkip = 0;
   function techLang() {
     try {
       var ts = window.TechSetup && TechSetup.read ? TechSetup.read() : null;
@@ -27,8 +28,16 @@
     var h = $("helpBody"); h.innerHTML = "";
     t("helpTxt").forEach(function (l) { var e = document.createElement(l.indexOf("## ") === 0 ? "h3" : "p"); e.textContent = l.replace(/^## /, ""); h.appendChild(e); });
     renderTech();
+    setSrc(srcFilter);
     renderIdx(); if ($("res").dataset.done) run();
   }
+  function setSrc(v) {
+    srcFilter = v || "all";
+    [["srcAll", "all"], ["srcTech", "techtip"], ["srcEgnyte", "egnyte"]].forEach(function (p) {
+      var b = $(p[0]); if (b) b.setAttribute("aria-pressed", String(srcFilter === p[1]));
+    });
+  }
+  function egMsg(s, err) { var m = $("egnyteMsg"); if (!m) return; m.textContent = s || ""; m.className = err ? "msg err" : "msg"; }
   function renderTech() {
     var box = $("techBox");
     if (!box) return;
@@ -68,9 +77,9 @@
 
   /* ---------- indexes ---------- */
   function active() { return Object.keys(IX).filter(function (s) { return LK.pref("off." + s) !== "1"; }).map(function (s) { return IX[s]; }); }
-  async function permOk(h, ask) {
+  async function permOk(h, ask, mode) {
     if (!h || !h.queryPermission) return false;
-    var o = { mode: "readwrite" };
+    var o = { mode: mode || "readwrite" };
     if (await h.queryPermission(o) === "granted") return true;
     return ask ? (await h.requestPermission(o)) === "granted" : false;
   }
@@ -86,12 +95,16 @@
       sp.textContent = t("idxInfo", { s: s, n: ix.count != null ? ix.count : ix.entries.length, d: fmtDate(ix.generated) });
       if (Date.now() - new Date(ix.generated) > 30 * 864e5) { sp.textContent += " – " + t("idxOld"); sp.className = "old"; }
       lab.appendChild(cb); lab.appendChild(sp); row.appendChild(lab);
-      var h = HANDLES[s];
-      if (FS && (LIB || h)) {
+      var egnyteRow = s === "egnyte";
+      var h = egnyteRow ? HANDLES[C.EGNYTE.KEY] : HANDLES[s];
+      if (FS && (egnyteRow || LIB || h)) {
         var b = document.createElement("button"); b.type = "button"; b.className = "sm upd";
-        var ok = await permOk(LIB || h, false);
-        b.textContent = ok ? "🔄" : t("idxRenew", { s: s }); b.title = t("idxUpdate");
-        b.addEventListener("click", function () { build(LIB); });
+        var target = egnyteRow ? h : (LIB || h);
+        var ok = target ? await permOk(target, false, egnyteRow ? "read" : "readwrite") : false;
+        b.textContent = ok ? "🔄" : t("idxRenew", { s: egnyteRow ? t("egnytePick") : s }); b.title = t("idxUpdate");
+        b.addEventListener("click", (function (isEg, handle, granted) {
+          return function () { if (isEg) scanEgnyte(granted ? handle : null); else build(LIB); };
+        })(egnyteRow, h, ok));
         row.appendChild(b);
       }
       var d = document.createElement("button"); d.type = "button"; d.className = "sm del"; d.textContent = "✕"; d.title = t("idxDel");
@@ -130,11 +143,55 @@
         var name = ix.shares[i];
         try { HANDLES[name] = await root.getDirectoryHandle(name); await LK.hSet(name, HANDLES[name]); } catch (e) {}
       }
-      var sum = { f: C.INDEX, n: ix.count, k: ix.skipped || 0 };
-      try { await LK.writeIndex(root, ix); msg(t("idxDone", sum)); }
+      lastTechSkip = ix.skipped || 0;
+      var packed = LK.combineIndex(ix, (IX.egnyte && IX.egnyte.entries) || [], lastEgSkip);
+      var sum = { f: C.INDEX, n: packed.count, k: packed.skipped || 0 };
+      try { await LK.writeIndex(root, packed); msg(t("idxDone", sum)); }
       catch (e) { msg(t("idxWriteErr", { e: e.message || e }) + " " + t("idxSum", sum), true); }
-      await storeAll(ix);
+      await storeAll(packed);
     } catch (e) { if (e && e.name === "AbortError") return; msg(t("idxErr", { e: (e && e.message) || e }), true); }
+  }
+  /* Names and paths only. Runs beside TechTip: its own status line, cancel keeps the previous Egnyte slice. */
+  async function scanEgnyte(root) {
+    if (egnyteBusy) return;
+    try {
+      if (!root) {
+        if (!FS) { egMsg(t("noFs"), true); return; }
+        root = await window.showDirectoryPicker({ id: "looky-egnyte", mode: "read" });
+      }
+      if (!root || root.name !== C.EGNYTE.FOLDER) {
+        egMsg(t("egnyteBad", { got: (root && root.name) || "", expect: C.EGNYTE.FOLDER }), true);
+        return;
+      }
+      if (!(await permOk(root, true, "read"))) { egMsg(t("idxErr", { e: "permission" }), true); return; }
+      await LK.hSet(C.EGNYTE.KEY, root);
+      HANDLES[C.EGNYTE.KEY] = root;
+      egnyteCancel = false; egnyteBusy = true;
+      $("btnEgnyte").disabled = true; $("btnEgnyteCancel").hidden = false;
+      egMsg(t("egnyteBusy", { n: 0 }));
+      var ix = await LK.scan(root, function (n) { egMsg(t("egnyteBusy", { n: n })); }, "egnyte", {
+        namesOnly: true, source: "egnyte", shouldCancel: function () { return egnyteCancel; }
+      });
+      if (ix.cancelled || egnyteCancel) { egMsg(t("egnyteCancelled")); return; }
+      lastEgSkip = ix.skipped || 0;
+      var techEntries = [];
+      Object.keys(IX).forEach(function (s) {
+        if (s === "egnyte") return;
+        (IX[s].entries || []).forEach(function (e) { techEntries.push(e); });
+      });
+      var packed = LK.combineIndex({ entries: techEntries, skipped: lastTechSkip, shares: C.SHARES.slice(), generated: new Date().toISOString() }, ix.entries, lastEgSkip);
+      if (LIB) {
+        try { await LK.writeIndex(LIB, packed); }
+        catch (e) { egMsg(t("idxWriteErr", { e: e.message || e }), true); }
+      }
+      await storeAll(packed);
+      egMsg(LIB ? t("egnyteDone", { n: ix.count, k: ix.skipped || 0 }) : t("egnyteNoLib", { n: ix.count, k: ix.skipped || 0 }));
+    } catch (e) { if (e && e.name === "AbortError") return; egMsg(t("idxErr", { e: (e && e.message) || e }), true); }
+    finally {
+      egnyteBusy = false;
+      if ($("btnEgnyte")) $("btnEgnyte").disabled = false;
+      if ($("btnEgnyteCancel")) $("btnEgnyteCancel").hidden = true;
+    }
   }
   function loadFiles(files) {
     Array.prototype.forEach.call(files, function (f) {
@@ -265,7 +322,7 @@
     else if (extAuto) { setExts([], null); extAuto = false; }
     later();
   }
-  function q() { return { text: $("q").value, exts: selectedExts() }; }
+  function q() { return { text: $("q").value, exts: selectedExts(), source: srcFilter }; }
   function run() {
     var res = $("res"), list = active(), qq = q();
     res.dataset.done = "1"; res.innerHTML = "";
@@ -275,10 +332,17 @@
     r.slice(0, max).forEach(function (e) {
       var li = document.createElement("li"); li.className = "r";
       li.innerHTML = '<div class="rn"></div><div class="rp"></div><div class="rm"></div><div class="ra"></div>';
+      var eg = e.source === "egnyte" || e.share === "egnyte";
       li.children[0].textContent = e.name;
-      li.children[1].textContent = e.share + "/" + e.path;
-      li.children[2].textContent = fmtDate(e.lastModified) + " · " + fmtSize(e.size || 0) + [e.family, e.submodel, e.dossier].filter(Boolean).map(function (x) { return " · " + x; }).join("");
+      li.children[1].textContent = eg ? (LK.egnyteWinPath(e.path) || e.path) : e.share + "/" + e.path;
+      li.children[2].textContent = (e.lastModified ? fmtDate(e.lastModified) + " · " : "") + (e.size ? fmtSize(e.size) : "") + [e.family, e.submodel, e.dossier].filter(Boolean).map(function (x) { return " · " + x; }).join("");
       var a = li.children[3];
+      if (eg) {
+        var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = t("egnyteTag"); a.appendChild(tag);
+        var eu = LK.egnyteUrl(e.path);
+        if (eu) { var el = document.createElement("a"); el.className = "sm eg"; el.href = eu; el.target = "_blank"; el.rel = "noopener"; el.textContent = t("egnyteOpen"); a.appendChild(el); }
+        a.appendChild(btn(t("copy"), "cpz", function (b) { copy(LK.egnyteWinPath(e.path), b); }));
+      } else {
       if (FS && HANDLES[e.share]) {
         a.appendChild(btn(t("open"), "open", function () { openFile(e, false); }));
         a.appendChild(btn(t("download"), "dl", function () { openFile(e, true); }));
@@ -286,6 +350,7 @@
       var sp = LK.sharePointUrl(e.share, e.path);
       if (sp) { var l = document.createElement("a"); l.className = "sm sp"; l.href = sp; l.target = "_blank"; l.rel = "noopener"; l.textContent = t("sharepoint"); a.appendChild(l); }
       a.appendChild(btn(t("copy"), "cp", function (b) { copy(e.share + "/" + e.path, b); }));
+      }
       res.appendChild(li);
     });
   }
@@ -314,6 +379,13 @@
     document.querySelectorAll("#lang button").forEach(function (b) { b.addEventListener("click", function () { lang = b.dataset.l; LK.pref("lang", lang); applyLang(); }); });
     $("btnUpdate").hidden = !FS;
     $("btnUpdate").addEventListener("click", function () { build(null); });
+    $("btnEgnyte").hidden = !FS;
+    $("btnEgnyteCancel").hidden = true;
+    $("btnEgnyte").addEventListener("click", function () { scanEgnyte(null); });
+    $("btnEgnyteCancel").addEventListener("click", function () { egnyteCancel = true; });
+    $("srcAll").addEventListener("click", function () { setSrc("all"); run(); });
+    $("srcTech").addEventListener("click", function () { setSrc("techtip"); run(); });
+    $("srcEgnyte").addEventListener("click", function () { setSrc("egnyte"); run(); });
     $("btnLoad").addEventListener("click", function () { $("file").click(); });
     $("file").addEventListener("change", function () { loadFiles(this.files); this.value = ""; });
     $("btnHelp").addEventListener("click", function () { $("help").hidden = false; });
@@ -334,6 +406,7 @@
       }
     } catch (e) {}
     try { LIB = await LK.hGet(C.LIB); } catch (e) {}
+    try { var eh = await LK.hGet(C.EGNYTE.KEY); if (eh) HANDLES[C.EGNYTE.KEY] = eh; } catch (e3) {}
     for (var s of C.SHARES.concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h && h !== LIB) HANDLES[s] = h; } catch (e2) {} }
     if ($("appVer")) $("appVer").textContent = "v" + C.VERSION;
     applyLang(); run();

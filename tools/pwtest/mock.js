@@ -15,11 +15,16 @@
   Dir.prototype.getFileHandle = function (n, o) { var e = this.c[n]; if (!e) { if (!(o && o.create)) return nf(); e = this.c[n] = new Fil(n, "", Date.now()); } return Promise.resolve(e); };
   Dir.prototype.values = async function* () {
     if (this.err) throw Object.assign(new Error("A requested file or directory could not be found at the time an operation was processed."), { name: this.err });
+    if (sessionStorage.getItem("egnyteSlow") === "1" && this.name === "AA- HANDLEIDINGEN - MANUELS") {
+      window.__egnyteWaiting = true;
+      await new Promise(function (res) { window.__egnyteRelease = res; });
+    }
     for (var k in this.c) yield this.c[k];
   };
   Dir.prototype.queryPermission = function () { return Promise.resolve(perm); };
   Dir.prototype.requestPermission = function () { window.__log.push("request"); perm = "granted"; sessionStorage.setItem("perm", "granted"); return Promise.resolve("granted"); };
   Fil.prototype.getFile = function () {
+    window.__gf = (window.__gf || 0) + 1;
     if (this.err) return Promise.reject(Object.assign(new Error("A requested file or directory could not be found at the time an operation was processed."), { name: this.err }));
     return Promise.resolve(new File([this.data], this.name, { lastModified: this.mt }));
   };
@@ -37,9 +42,29 @@
   var tree = JSON.parse(sessionStorage.getItem("mocktree") || "{}"), rn = Object.keys(tree)[0] || "ESC_Share";
   var root = window.__root = build(rn, tree[rn] || {});
   function picked() { try { var v = JSON.parse(sessionStorage.getItem("picked") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-  window.showDirectoryPicker = function () { window.__log.push("picker"); return Promise.resolve(root); };
+  window.showDirectoryPicker = function (opts) {
+    window.__log.push("picker");
+    if (opts && opts.id === "looky-egnyte") {
+      window.__log.push("picker-egnyte");
+      var name = sessionStorage.getItem("egnyteName") || "AA- HANDLEIDINGEN - MANUELS";
+      var spec = {};
+      try { spec = JSON.parse(sessionStorage.getItem("mockegnyte") || "{}"); } catch (e) {}
+      window.__egnyte = build(name, spec);
+      return Promise.resolve(window.__egnyte);
+    }
+    return Promise.resolve(root);
+  };
   window.__hGet = function (s) {
     if (picked().indexOf(s) < 0) return Promise.resolve(undefined);
+    if (s === "Egnyte") {
+      if (!window.__egnyte) {
+        var name = sessionStorage.getItem("egnyteName") || "AA- HANDLEIDINGEN - MANUELS";
+        var spec = {};
+        try { spec = JSON.parse(sessionStorage.getItem("mockegnyte") || "{}"); } catch (e) {}
+        window.__egnyte = build(name, spec);
+      }
+      return Promise.resolve(window.__egnyte);
+    }
     if (root.c[s] && root.c[s].kind === "directory") return Promise.resolve(root.c[s]);
     return Promise.resolve(root);
   };

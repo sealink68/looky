@@ -76,11 +76,11 @@ with sync_playwright() as p:
     ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
     written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
-    ok("pc: combined index version, both shares, per-entry share", written["version"] == 4 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 5 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
     ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
     ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
     ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    ok("pc: version shown", pg.inner_text("#appVer") == "v4")
+    ok("pc: version shown", pg.inner_text("#appVer") == "v5")
     e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
     e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
@@ -175,15 +175,15 @@ with sync_playwright() as p:
     pg.evaluate("__root.c.ESC_Share.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.ESC_Share.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
     pg.locator(".idx[data-share=ESC_Share] .upd").click(); pg.wait_for_timeout(500)
     ok("pc: renew asks permission + rescans", "request" in pg.evaluate("__log") and "ESC_Share : 14 fichiers" in pg.inner_text("#idxList"))
-    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody"))
-    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody")); pg.click("#helpClose")
+    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody"))
+    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody")); pg.click("#helpClose")
     pg.screenshot(path="/workspace/looky_pc.png", full_page=True); ctx.close()
     tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); bad = os.path.join(tmp, "bad.json")
     json.dump(written, open(f1, "w")); open(bad, "w").write("{\"x\":1}")
     # ---------------- iPhone ----------------
     ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
-    ok("iphone: no update button (no FS Access)", not pg.is_visible("#btnUpdate") and pg.is_visible("#btnLoad"))
+    ok("iphone: no update button (no FS Access)", not pg.is_visible("#btnUpdate") and not pg.is_visible("#btnEgnyte") and pg.is_visible("#btnLoad"))
     pg.set_input_files("#file", bad); pg.wait_for_timeout(300); ok("iphone: invalid file rejected", "geen geldig" in pg.inner_text("#msg"))
     pg.set_input_files("#file", f1); pg.wait_for_function("document.querySelectorAll('.idx').length==2")
     ok("iphone: combined General/Upload index loads both shares", "ESA_Share: 3" in pg.inner_text("#idxList") and "ESC_Share: 13" in pg.inner_text("#idxList"))
@@ -240,6 +240,76 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('looky.lang','nl')")
     pg.goto(URL + "?setup=" + b64url({"v": 1, "lang": "fr", "name": "Test Tech"})); pg.wait_for_selector("body[data-ready='1']")
     ok("techsetup: chosen language wins over setup lang", pg.evaluate("document.documentElement.lang") == "nl")
+    ctx.close()
+    REL = "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/ESA/ES200 Serie/ES200 standard/255166-02650_220914_ES-200_user-man_de-en.pdf"
+    PDF = "255166-02650_220914_ES-200_user-man_de-en.pdf"
+    EG = {"Handleidingen - Manuels": {"001 Dormakaba.  ESA-ESC": {"ESA": {"ES200 Serie": {"ES200 standard": {PDF: [10, 10]}}}}},
+          "Ombouwlijst ES200 naar Proline": {"lijst.pdf": [4, 20]}}
+    FOLDER = "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/ESA/ES200 Serie/ES200 standard"
+    EXPECTED_URL = "https://dormakabaint.egnyte.com/app/index.do#storage/files/1/Shared/BEBGS/Services/TECHNICAL%20SUPPORT/AA-%20HANDLEIDINGEN%20-%20MANUELS/Handleidingen%20-%20Manuels/001%20Dormakaba.%20%20ESA-ESC/ESA/ES200%20Serie/ES200%20standard?p="
+    EXPECTED_Z = "Z:\\Shared\\BEBGS\\Services\\TECHNICAL SUPPORT\\AA- HANDLEIDINGEN - MANUELS\\Handleidingen - Manuels\\001 Dormakaba.  ESA-ESC\\ESA\\ES200 Serie\\ES200 standard\\255166-02650_220914_ES-200_user-man_de-en.pdf"
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    pg.add_init_script("sessionStorage.setItem('mocktree', %s); sessionStorage.setItem('mockegnyte', %s); sessionStorage.setItem('egnyteName', 'Wrong Folder');" % (json.dumps(json.dumps(TREE)), json.dumps(json.dumps(EG))))
+    pg.add_init_script(path=MOCK)
+    pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
+    ok("egnyte: pick button", pg.is_visible("#btnEgnyte") and pg.inner_text("#btnEgnyte") == "Egnyte Handleidingen")
+    pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
+    gf = pg.evaluate("__gf")
+    pg.click("#btnEgnyte"); pg.wait_for_timeout(400)
+    ok("egnyte: wrong folder warns, no scan", "AA- HANDLEIDINGEN - MANUELS" in pg.inner_text("#egnyteMsg") and "Wrong Folder" in pg.inner_text("#egnyteMsg") and pg.evaluate("__gf") == gf and "egnyte:" not in pg.inner_text("#idxList").lower())
+    pg.evaluate("sessionStorage.setItem('egnyteName','AA- HANDLEIDINGEN - MANUELS'); sessionStorage.setItem('egnyteSlow','1');")
+    pg.click("#btnEgnyte"); pg.wait_for_function("window.__egnyteWaiting===true")
+    ok("egnyte: progress can be cancelled without blocking TechTip", pg.is_enabled("#q") and pg.is_enabled("#btnUpdate") and pg.is_visible("#btnEgnyteCancel"))
+    pg.click("#btnEgnyteCancel"); pg.evaluate("window.__egnyteRelease && window.__egnyteRelease()")
+    pg.wait_for_function("document.getElementById('egnyteMsg').textContent.indexOf('geannuleerd')>=0")
+    setq(pg, customer="janssens")
+    ok("egnyte: cancel keeps TechTip results", names(pg) == ["Schuifdeur handleiding Janssens.PDF"] and pg.evaluate("__gf") == gf)
+    pg.evaluate("sessionStorage.removeItem('egnyteSlow')")
+    pg.click("#btnEgnyte"); pg.wait_for_function("document.getElementById('egnyteMsg').textContent.indexOf('geïndexeerd')>=0")
+    ok("egnyte: names only, getFile not called", pg.evaluate("__gf") == gf and "picker-egnyte" in pg.evaluate("__log"))
+    packed = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
+    eg_entries = [e for e in packed["entries"] if e.get("source") == "egnyte"]
+    hit = next(e for e in eg_entries if e["name"] == PDF)
+    ok("egnyte: combined index keeps TechTip and the double-space path", len([e for e in packed["entries"] if e.get("source") == "techtip"]) == 16 and len(eg_entries) == 2 and hit["share"] == "egnyte" and hit["path"] == REL and "Dormakaba.  ESA-ESC" in hit["path"] and hit["size"] == 0 and not pg.evaluate("__root.c.ESC_Share.c['looky-index.json']"))
+    built = pg.evaluate("p => ({file: LK.egnyteUrl(p[0]), folder: LK.egnyteUrl(p[1], true), z: LK.egnyteWinPath(p[0])})", [REL, FOLDER])
+    ok("egnyte: ES200 standard folder URL", built["file"] == EXPECTED_URL and built["folder"] == EXPECTED_URL and "Dormakaba.%20%20ESA-ESC" in built["file"])
+    ok("egnyte: Z: path keeps backslashes and the double space", built["z"] == EXPECTED_Z)
+    setq(pg, q=PDF)
+    row = pg.locator("#res li.r").first
+    ok("egnyte: label, folder link, copy path, no local open", row.locator(".tag").inner_text() == "Egnyte" and row.locator("a.eg").inner_text() == "Map openen in Egnyte" and row.locator("a.eg").get_attribute("href") == EXPECTED_URL and row.locator("a.eg").get_attribute("target") == "_blank" and row.locator("a.eg").get_attribute("rel") == "noopener" and row.locator(".open").count() == 0 and row.locator(".cpz").count() == 1)
+    row.locator(".cpz").click(); ok("egnyte: copy path", pg.evaluate("__copied") == EXPECTED_Z)
+    pg.fill("#q", ""); pg.evaluate("() => { var u = document.querySelector('#q ~ .cbl'); if (u) u.hidden = true; }"); pg.wait_for_timeout(250)
+    pg.click("#srcTech"); pg.wait_for_timeout(200)
+    ok("egnyte: filter TechTip", PDF not in names(pg) and "Schuifdeur handleiding Janssens.PDF" in names(pg) and "lijst.pdf" not in names(pg))
+    pg.click("#srcEgnyte"); pg.wait_for_timeout(200)
+    ok("egnyte: filter Egnyte", set(names(pg)) == {PDF, "lijst.pdf"})
+    pg.click("#srcAll"); pg.wait_for_timeout(200)
+    ok("egnyte: filter all", PDF in names(pg) and "Schuifdeur handleiding Janssens.PDF" in names(pg))
+    pg.click("#btnUpdate"); pg.wait_for_function("document.getElementById('msg').textContent.indexOf('18 bestanden')>=0")
+    again = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
+    ok("egnyte: TechTip rescan keeps Egnyte entries", any(e.get("path") == REL and e.get("source") == "egnyte" for e in again["entries"]) and sum(1 for e in again["entries"] if e.get("share") == "ESC_Share") == 13)
+    compat = pg.evaluate("""() => {
+      function oldValid(o) { return !!(o && o.app === 'looky' && Array.isArray(o.entries) && (typeof o.share === 'string' || o.entries.every(function (e) { return typeof e.share === 'string'; }))); }
+      var oldIx = {app:'looky', version:2, generated:'2026-01-01T00:00:00.000Z', share:'ESC_Share', entries:[{share:'ESC_Share', path:'oud.pdf', name:'oud.pdf', ext:'.pdf', size:1, lastModified:1}]};
+      var file = JSON.parse(__root.c.General.c.Upload.c['looky-index.json'].data);
+      return {oldOk: LK.validIndex(oldIx), oldTech: LK.search([{share:'ESC_Share', entries: oldIx.entries}], {text:'oud.pdf', source:'techtip'}).length, oldEg: LK.search([{share:'ESC_Share', entries: oldIx.entries}], {text:'oud.pdf', source:'egnyte'}).length, newOk: oldValid(file), shares: file.entries.every(function (e) { return typeof e.share === 'string'; })};
+    }""")
+    ok("egnyte: old index still loads as TechTip; new file still valid for old Looky", compat["oldOk"] and compat["oldTech"] == 1 and compat["oldEg"] == 0 and compat["newOk"] and compat["shares"])
+    ctx.close()
+    both_path = os.path.join(tmp, "both.json")
+    json.dump({"app": "looky", "version": 5, "generated": "2026-11-29T12:00:00.000Z", "entries": [
+        {"share": "ESC_Share", "path": "a.pdf", "name": "a.pdf", "ext": ".pdf", "size": 3, "lastModified": 5},
+        {"share": "egnyte", "source": "egnyte", "path": REL, "name": PDF, "ext": ".pdf", "size": 0, "lastModified": 0}]}, open(both_path, "w"))
+    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
+    pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
+    pg.set_input_files("#file", both_path); pg.wait_for_selector(".idx[data-share=egnyte]")
+    setq(pg, q=PDF)
+    irow = pg.locator("#res li.r").first
+    ok("iphone: Egnyte result is web link and copy only", irow.locator(".open").count() == 0 and irow.locator(".dl").count() == 0 and irow.locator("a.eg").count() == 1 and irow.locator(".cpz").count() == 1 and irow.locator("a.eg").get_attribute("href") == EXPECTED_URL)
+    irow.locator(".cpz").click(); ok("iphone: copy Z: path", pg.evaluate("__copied") == EXPECTED_Z)
+    pg.fill("#q", ""); pg.evaluate("() => { var u = document.querySelector('#q ~ .cbl'); if (u) u.hidden = true; }"); pg.wait_for_timeout(250)
+    pg.click("#srcTech"); pg.wait_for_timeout(200); ok("iphone: source TechTip hides Egnyte", names(pg) == ["a.pdf"])
+    pg.click("#srcEgnyte"); pg.wait_for_timeout(200); ok("iphone: source Egnyte hides TechTip", names(pg) == [PDF])
     ctx.close()
     b.close()
 fail = [n for n, c in res if not c]

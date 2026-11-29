@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 4,
+  VERSION: 5,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -20,6 +20,17 @@ LK.CFG = {
   SHAREPOINT: {
     "ESC_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESC_Share",
     "ESA_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share"
+  },
+  /* Egnyte manuals. Folder name must match exactly (including spaces).
+     WEB is verified (folder view, Joachim 29/11): index.do#storage/files/1/<path>?p=
+     A file deep link is unverified, so a file opens its parent folder; a folder path opens itself.
+     Domain + base stay in this one constant. Relative segments are encodeURIComponent'd onto WEB.
+     DRIVE is the Z: path prefix for clipboard. */
+  EGNYTE: {
+    KEY: "Egnyte",
+    FOLDER: "AA- HANDLEIDINGEN - MANUELS",
+    WEB: "https://dormakabaint.egnyte.com/app/index.do#storage/files/1/Shared/BEBGS/Services/TECHNICAL%20SUPPORT/AA-%20HANDLEIDINGEN%20-%20MANUELS",
+    DRIVE: "Z:\\Shared\\BEBGS\\Services\\TECHNICAL SUPPORT\\AA- HANDLEIDINGEN - MANUELS"
   },
   MAX_RESULTS: 300,
   /* hidden, Office locks, cloud-sync temps, and Windows junk — not real share files */
@@ -73,6 +84,13 @@ LK.T = {
     idxWriteErr: "Index gemaakt maar niet kunnen schrijven: {e}", idxErr: "Fout: {e}", idxBad: "Dit is geen geldig looky-index.json-bestand.",
     idxLoaded: "Index geladen: {s} ({n} bestanden, {d}).", idxOld: "Let op: index ouder dan 30 dagen.",
     noFs: "Index bijwerken kan enkel op een PC in Google Chrome of Edge.",
+    egnytePick: "Egnyte Handleidingen", egnyteCancel: "Annuleren", egnyteTag: "Egnyte",
+    egnyteOpen: "Map openen in Egnyte", egnyteBusy: "Egnyte scannen… {n} bestanden",
+    egnyteDone: "Egnyte: {n} bestanden geïndexeerd, {k} overgeslagen.",
+    egnyteNoLib: "Egnyte: {n} bestanden in Looky. Koppel TechTip om looky-index.json mee te schrijven.",
+    egnyteCancelled: "Egnyte-scan geannuleerd. TechTip-resultaten blijven beschikbaar.",
+    egnyteBad: "De gekozen map heet ‘{got}’. Kies exact ‘{expect}’.",
+    srcAll: "Alles", srcTech: "TechTip", srcEgnyte: "Egnyte",
     q: "Zoeken", phQ: "familie, model, dossier, klant…", ftype: "Bestandstype",
     tAll: "Alle", tParam: "Parameter/Firmware", tOffice: "Office",
     search: "Zoeken", clear: "Wissen", results: "{n} resultaten", resultsMax: "{n} resultaten (eerste {m} getoond)", noRes: "Geen resultaten.",
@@ -94,6 +112,7 @@ LK.T = {
       "• Tijdelijke synchronisatiebestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
       "• ‘Openen in SharePoint’ (alle toestellen) opent het bestand in de browser; dit vraagt internet en toegang tot TechTip.",
+      "• Egnyte Handleidingen: kies één keer de map ‘AA- HANDLEIDINGEN - MANUELS’. Alleen namen worden geïndexeerd (geen bestandsinhoud). ‘Map openen in Egnyte’ opent de map van het bestand in de browser (login nodig). ‘Pad kopiëren’ zet het exacte Z:-pad op het klembord.",
       "• Tech-gegevens onderaan deze help komen van het TechTip-setupscript. ‘Wissen’ verwijdert ze alleen uit deze browser. Het pad is de verwachte TechTip-map; Looky heeft het niet nodig om te werken.",
       "## iPhone / iPad",
       "1. Eenmalig: installeer de Microsoft OneDrive-app en meld aan met het dormakaba-account. Zet in de app Bestanden (Fichiers) OneDrive aan als locatie: Bladeren (Parcourir) > … > Wijzig (Modifier) > OneDrive aan.",
@@ -115,6 +134,13 @@ LK.T = {
     idxWriteErr: "Index créé mais impossible de l'écrire : {e}", idxErr: "Erreur : {e}", idxBad: "Ce n'est pas un fichier looky-index.json valide.",
     idxLoaded: "Index chargé : {s} ({n} fichiers, {d}).", idxOld: "Attention : index de plus de 30 jours.",
     noFs: "La mise à jour de l'index n'est possible que sur PC dans Google Chrome ou Edge.",
+    egnytePick: "Manuels Egnyte", egnyteCancel: "Annuler", egnyteTag: "Egnyte",
+    egnyteOpen: "Ouvrir le dossier dans Egnyte", egnyteBusy: "Analyse Egnyte… {n} fichiers",
+    egnyteDone: "Egnyte : {n} fichiers indexés, {k} ignorés.",
+    egnyteNoLib: "Egnyte : {n} fichiers dans Looky. Reliez TechTip pour écrire looky-index.json.",
+    egnyteCancelled: "Analyse Egnyte annulée. Les résultats TechTip restent disponibles.",
+    egnyteBad: "Le dossier choisi s'appelle « {got} ». Choisissez exactement « {expect} ».",
+    srcAll: "Tout", srcTech: "TechTip", srcEgnyte: "Egnyte",
     q: "Rechercher", phQ: "famille, modèle, dossier, client…", ftype: "Type de fichier",
     tAll: "Tous", tParam: "Paramètre/Firmware", tOffice: "Office",
     search: "Rechercher", clear: "Réinitialiser", results: "{n} résultats", resultsMax: "{n} résultats ({m} premiers affichés)", noRes: "Aucun résultat.",
@@ -136,6 +162,7 @@ LK.T = {
       "• Les fichiers temporaires de synchronisation (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
       "• « Ouvrir dans SharePoint » (tous les appareils) ouvre le fichier dans le navigateur ; il faut internet et l'accès à TechTip.",
+      "• Manuels Egnyte : choisissez une fois le dossier « AA- HANDLEIDINGEN - MANUELS ». Seuls les noms sont indexés (pas le contenu). « Ouvrir le dossier dans Egnyte » ouvre le dossier du fichier dans le navigateur (connexion requise). « Copier le chemin » met le chemin Z: exact dans le presse-papiers.",
       "• Les données technicien en bas de cette aide viennent du script de configuration TechTip. « Effacer » ne les retire que de ce navigateur. Le chemin est le dossier TechTip attendu ; Looky n'en a pas besoin pour fonctionner.",
       "## iPhone / iPad",
       "1. Une fois : installez l'app Microsoft OneDrive et connectez-vous avec le compte dormakaba. Dans l'app Fichiers (Bestanden), activez OneDrive comme emplacement : Parcourir (Bladeren) > … > Modifier (Wijzig) > OneDrive aan.",

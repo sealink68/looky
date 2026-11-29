@@ -139,14 +139,20 @@
   }
   function skipName(name) { return !name || C.SKIP.test(name); }
 
-  /* recursive scan of one share directory. shareName is stored on every entry so a combined index keeps the link target. */
-  LK.scan = async function (root, progress, shareName) {
-    var entries = [], n = 0, skipped = 0, share = shareName || root.name;
+  /* recursive scan of one directory. shareName is stored on every entry.
+     opt.namesOnly: record name and path only (no getFile — Egnyte streams content).
+     opt.source: "techtip" (default) or "egnyte". opt.shouldCancel() stops the walk; partial entries are returned with cancelled:true. */
+  LK.scan = async function (root, progress, shareName, opt) {
+    opt = opt || {};
+    var entries = [], n = 0, skipped = 0, share = shareName || root.name, source = opt.source || "techtip", cancelled = false;
     async function walk(dir, pre) {
+      if (cancelled) return;
+      if (opt.shouldCancel && opt.shouldCancel()) { cancelled = true; return; }
       var it;
       try { it = dir.values(); }
       catch (e) { if (skipErr(e)) { skipped++; return; } throw e; }
       while (true) {
+        if (opt.shouldCancel && opt.shouldCancel()) { cancelled = true; return; }
         var step;
         try { step = await it.next(); }
         catch (e) { if (skipErr(e)) { skipped++; return; } throw e; }
@@ -156,23 +162,28 @@
           if (!ent || skipName(ent.name)) { skipped++; continue; }
           var p = pre ? pre + "/" + ent.name : ent.name;
           if (ent.kind === "directory") { await walk(ent, p); continue; }
-          if (!pre && ent.name === C.INDEX) continue; // rewritten below; not a skipped user file
-          var f = null;
-          if (typeof ent.getFile === "function") {
-            try { f = await ent.getFile(); }
-            catch (e) { if (skipErr(e)) { skipped++; continue; } throw e; }
+          if (!pre && ent.name === C.INDEX) continue;
+          var size = 0, lm = 0;
+          if (!opt.namesOnly) {
+            var f = null;
+            if (typeof ent.getFile === "function") {
+              try { f = await ent.getFile(); }
+              catch (e) { if (skipErr(e)) { skipped++; continue; } throw e; }
+            }
+            if (!f) { skipped++; continue; }
+            size = f.size; lm = f.lastModified;
           }
-          if (!f) { skipped++; continue; }
-          var o = { share: share, path: p, name: ent.name, ext: LK.ext(ent.name), size: f.size, lastModified: f.lastModified }, d = LK.parse(p);
+          var o = { share: share, source: source, path: p, name: ent.name, ext: LK.ext(ent.name), size: size, lastModified: lm }, d = LK.parse(p);
           if (d.family) o.family = d.family; if (d.submodel) o.submodel = d.submodel; if (d.dossier) o.dossier = d.dossier;
           entries.push(o);
-          if (progress && ++n % 200 === 0) progress(n);
+          if (progress && (++n === 1 || n % 50 === 0)) progress(n);
         } catch (e) { if (skipErr(e)) { skipped++; continue; } throw e; }
       }
     }
     await walk(root, "");
+    if (progress) progress(n);
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
-    return { app: "looky", version: C.VERSION, share: share, generated: new Date().toISOString(), count: entries.length, skipped: skipped, entries: entries };
+    return { app: "looky", version: C.VERSION, share: share, source: source, generated: new Date().toISOString(), count: entries.length, skipped: skipped, cancelled: cancelled, entries: entries };
   };
   /* TechTip library root -> one index covering ESC_Share and ESA_Share. Nothing is written inside those shares. */
   LK.scanLibrary = async function (root, progress) {
@@ -188,6 +199,44 @@
     }
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
     return { app: "looky", version: C.VERSION, generated: new Date().toISOString(), count: entries.length, skipped: skipped, shares: shares, entries: entries };
+  };
+  /* One file for TechTip shares and Egnyte. Entries without source stay TechTip. Egnyte entries keep share "egnyte" so older Looky still accepts the file. */
+  LK.combineIndex = function (tech, egnyteEntries, egSkipped) {
+    var entries = [], list = (tech && tech.entries) || [], i, c;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].source === "egnyte" || list[i].share === "egnyte") continue;
+      c = Object.assign({}, list[i]);
+      if (!c.source) c.source = "techtip";
+      entries.push(c);
+    }
+    list = egnyteEntries || [];
+    for (i = 0; i < list.length; i++) {
+      c = Object.assign({}, list[i]);
+      c.source = "egnyte";
+      c.share = "egnyte";
+      entries.push(c);
+    }
+    entries.sort(function (a, b) { return (b.lastModified || 0) - (a.lastModified || 0); });
+    return {
+      app: "looky", version: C.VERSION, generated: (tech && tech.generated) || new Date().toISOString(),
+      count: entries.length, skipped: ((tech && tech.skipped) || 0) + (egSkipped || 0),
+      shares: (tech && tech.shares) || C.SHARES.slice(), sources: ["techtip", "egnyte"], entries: entries
+    };
+  };
+  /* Verified folder view: C.EGNYTE.WEB + encoded segments + "?p=". A file opens its parent folder (file deep links are unverified); asFolder opens that folder. Whitespace inside a name is preserved. */
+  LK.egnyteUrl = function (relPath, asFolder) {
+    var base = (C.EGNYTE && C.EGNYTE.WEB || "").replace(/\/+$/, "");
+    if (!base) return null;
+    var parts = String(relPath || "").split("/").filter(function (s) { return s.length; });
+    if (!asFolder && parts.length) parts.pop();
+    var tail = parts.map(encodeURIComponent).join("/");
+    return base + (tail ? "/" + tail : "") + "?p=";
+  };
+  LK.egnyteWinPath = function (relPath) {
+    var base = (C.EGNYTE && C.EGNYTE.DRIVE || "").replace(/\\+$/, "");
+    if (!base) return null;
+    if (!relPath) return base;
+    return base + "\\" + String(relPath).split("/").join("\\");
   };
   /* Writes General/Upload/looky-index.json. root is the TechTip library, not a share. */
   LK.writeIndex = async function (root, idx) {
@@ -239,6 +288,8 @@
     indexes.forEach(function (ix) {
       ix.entries.forEach(function (e) {
         if (exts && exts.indexOf((e.ext || LK.ext(e.name)).toLowerCase()) < 0) return;
+        var es = e.source === "egnyte" ? "egnyte" : "techtip";
+        if (q.source && q.source !== "all" && es !== q.source) return;
         for (var i = 0; i < groups.length; i++) if (!groups[i].some(function (v) { return textHit(e, v); })) return;
         out.push(Object.assign({ share: ix.share }, e));
       });
