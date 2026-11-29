@@ -46,6 +46,9 @@ label.q { display: block; margin-top: .8rem; }
 .modal { position: fixed; inset: 0; background: #0006; display: flex; align-items: flex-start; justify-content: center; padding: 1rem; overflow: auto; z-index: 20; }
 .modal[hidden] { display: none; }
 .mbox { background: #fff; border-radius: 10px; padding: 1rem; max-width: 700px; width: 100%; }
-.mbox button { float: right; } h3 { margin: 1rem 0 .3rem; } .mbox p { margin: .25rem 0; }
+#techBox { margin-top: 1rem; border-top: 1px solid var(--bd); padding-top: .6rem; }
+#techBox ul { list-style: none; padding: 0; margin: .4rem 0; }
+#techBox li { display: flex; gap: .6rem; justify-content: space-between; padding: .25rem 0; border-bottom: 1px solid #eee; }
+#techBox b { font-weight: 600; }
 @media (max-width: 640px) { .logo { width: 100%; flex: 1 0 100%; } }
 @media (max-width: 500px) { header small { display: none; } .ttl { min-width: 0; } main { padding: .5rem; } }

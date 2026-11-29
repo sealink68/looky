@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 3,
+  VERSION: 4,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -78,6 +78,8 @@ LK.T = {
     search: "Zoeken", clear: "Wissen", results: "{n} resultaten", resultsMax: "{n} resultaten (eerste {m} getoond)", noRes: "Geen resultaten.",
     open: "Openen", download: "Downloaden", copy: "Pad kopiëren", sharepoint: "Openen in SharePoint", copied: "Gekopieerd!", needPc: "Openen: zoek dit pad in de gesynchroniseerde TechTip-map.",
     notFound: "Bestand niet gevonden (index verouderd?).",
+    techData: "Tech-gegevens", techNone: "Geen TechTip-setup", techClear: "Wissen",
+    techName: "Naam", techMail: "E-mail", techPc: "PC", techPath: "Pad", techKind: "Type", techDate: "Setupdatum",
     helpTxt: [
       "## Zoeken",
       "• Eén zoekveld. Elk woord moet voorkomen in familie, model, dossier, klant of pad. Hoofdletters, spaties, streepjes en underscores maken niet uit (ES 200 = ES200). Terwijl je typt verschijnen families en modellen uit de index.",
@@ -92,6 +94,7 @@ LK.T = {
       "• Tijdelijke synchronisatiebestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
       "• ‘Openen in SharePoint’ (alle toestellen) opent het bestand in de browser; dit vraagt internet en toegang tot TechTip.",
+      "• Tech-gegevens onderaan deze help komen van het TechTip-setupscript. ‘Wissen’ verwijdert ze alleen uit deze browser. Het pad is de verwachte TechTip-map; Looky heeft het niet nodig om te werken.",
       "## iPhone / iPad",
       "1. Eenmalig: installeer de Microsoft OneDrive-app en meld aan met het dormakaba-account. Zet in de app Bestanden (Fichiers) OneDrive aan als locatie: Bladeren (Parcourir) > … > Wijzig (Modifier) > OneDrive aan.",
       "2. Tik ‘📂 Index laden’ (Charger l'index).",
@@ -117,6 +120,8 @@ LK.T = {
     search: "Rechercher", clear: "Réinitialiser", results: "{n} résultats", resultsMax: "{n} résultats ({m} premiers affichés)", noRes: "Aucun résultat.",
     open: "Ouvrir", download: "Télécharger", copy: "Copier le chemin", sharepoint: "Ouvrir dans SharePoint", copied: "Copié !", needPc: "Ouvrir : cherchez ce chemin dans le dossier TechTip synchronisé.",
     notFound: "Fichier introuvable (index périmé ?).",
+    techData: "Données technicien", techNone: "Pas de configuration TechTip", techClear: "Effacer",
+    techName: "Nom", techMail: "E-mail", techPc: "PC", techPath: "Chemin", techKind: "Type", techDate: "Date de configuration",
     helpTxt: [
       "## Rechercher",
       "• Un seul champ. Chaque mot doit se trouver dans la famille, le modèle, le dossier, le client ou le chemin. Majuscules, espaces, tirets et underscores sont ignorés (ES 200 = ES200). Les familles et modèles de l'index s'affichent en tapant.",
@@ -131,6 +136,7 @@ LK.T = {
       "• Les fichiers temporaires de synchronisation (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
       "• « Ouvrir dans SharePoint » (tous les appareils) ouvre le fichier dans le navigateur ; il faut internet et l'accès à TechTip.",
+      "• Les données technicien en bas de cette aide viennent du script de configuration TechTip. « Effacer » ne les retire que de ce navigateur. Le chemin est le dossier TechTip attendu ; Looky n'en a pas besoin pour fonctionner.",
       "## iPhone / iPad",
       "1. Une fois : installez l'app Microsoft OneDrive et connectez-vous avec le compte dormakaba. Dans l'app Fichiers (Bestanden), activez OneDrive comme emplacement : Parcourir (Bladeren) > … > Modifier (Wijzig) > OneDrive aan.",
       "2. Touchez « 📂 Charger l'index » (Index laden).",

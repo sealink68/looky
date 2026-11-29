@@ -1,6 +1,6 @@
 """Looky Playwright tests: PC (FS Access mock), iPhone + iPad (no FS Access, file input), offline, language.
 Run: /workspace/pwenv/bin/python tools/pwtest/test.py"""
-import json, os, sys, threading, http.server, functools, subprocess, tempfile
+import json, os, sys, threading, http.server, functools, subprocess, tempfile, base64
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MOCK = os.path.join(ROOT, "tools/pwtest/mock.js")
@@ -76,11 +76,11 @@ with sync_playwright() as p:
     ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
     written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
-    ok("pc: combined index version, both shares, per-entry share", written["version"] == 3 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 4 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
     ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
     ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
     ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    ok("pc: version shown", pg.inner_text("#appVer") == "v3")
+    ok("pc: version shown", pg.inner_text("#appVer") == "v4")
     e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
     e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
@@ -218,6 +218,29 @@ with sync_playwright() as p:
     setq(pg, customer="porte"); ok("ipad offline: search works", set(names(pg)) == {"Porte coulissante manuel.pdf", "Schuifdeur handleiding Janssens.PDF"})
     w = pg.evaluate("document.documentElement.scrollWidth"); ok("ipad: no horizontal overflow", w <= 820)
     pg.screenshot(path="/workspace/looky_ipad.png", full_page=True); ctx.close()
+    def b64url(obj):
+        raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    good = {"v": 1, "lang": "fr", "name": "Test Tech", "email": "test.tech@example.com", "pc": "TEST-PC",
+            "techtipPath": "C:\\Users\\test\\dormakaba Group\\TechTip - Documenten", "techType": "ESC", "setupDate": "2026-11-29", "winUser": "testtech"}
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    pg.goto(URL + "?setup=" + b64url(good)); pg.wait_for_selector("body[data-ready='1']")
+    stored = json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
+    ok("techsetup: valid stored and URL cleaned", stored["v"] == 1 and stored["name"] == "Test Tech" and stored["techtipPath"].endswith("TechTip - Documenten") and "setup" not in pg.url and "updated" in stored)
+    ok("techsetup: lang default fr when user has not chosen", pg.evaluate("document.documentElement.lang") == "fr" and pg.evaluate("localStorage.getItem('looky.lang')") is None)
+    pg.click("#btnHelp"); pg.wait_for_selector("#techPath")
+    ok("techsetup: path shown in help", pg.inner_text("#techPath") == good["techtipPath"] and pg.inner_text("#techClear") == "Effacer")
+    pg.click("#techClear"); ok("techsetup: Wissen clears stored data", pg.evaluate("localStorage.getItem('sealink68.techSetup')") is None and pg.inner_text("#techNone") == "Pas de configuration TechTip")
+    ctx.close()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    pg.goto(URL + "?setup=" + b64url(good)); pg.wait_for_selector("body[data-ready='1']")
+    pg.goto(URL + "?setup=bm90anNvbg"); pg.wait_for_selector("body[data-ready='1']")
+    kept = json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
+    ok("techsetup: invalid ignored", kept["name"] == "Test Tech" and "setup" in pg.url)
+    pg.evaluate("localStorage.setItem('looky.lang','nl')")
+    pg.goto(URL + "?setup=" + b64url({"v": 1, "lang": "fr", "name": "Test Tech"})); pg.wait_for_selector("body[data-ready='1']")
+    ok("techsetup: chosen language wins over setup lang", pg.evaluate("document.documentElement.lang") == "nl")
+    ctx.close()
     b.close()
 fail = [n for n, c in res if not c]
 print("\n%d/%d passed" % (len(res) - len(fail), len(res))); sys.exit(1 if fail else 0)

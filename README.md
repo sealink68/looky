@@ -16,7 +16,7 @@ Techs sync the TechTip library themselves first, including **General**. On every
 
 ## Index format (`General/Upload/looky-index.json`, one file for both shares)
 Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
-`{app:"looky", version:3, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], entries:[{share, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
+`{app:"looky", version:4, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], entries:[{share, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
 Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder.
 family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Suggestions = families and models found in the loaded index.
 

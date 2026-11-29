@@ -2,7 +2,15 @@
 "use strict";
 (function (LK) {
   var C = LK.CFG, $ = function (id) { return document.getElementById(id); };
-  var lang = LK.pref("lang") === "fr" ? "fr" : "nl", IX = {}, HANDLES = {}, LIB = null, FS = typeof window.showDirectoryPicker === "function";
+  var savedLang = LK.pref("lang");
+  var lang = savedLang === "fr" || savedLang === "nl" ? savedLang : techLang(), IX = {}, HANDLES = {}, LIB = null, FS = typeof window.showDirectoryPicker === "function";
+  function techLang() {
+    try {
+      var ts = window.TechSetup && TechSetup.read ? TechSetup.read() : null;
+      if (ts && (ts.lang === "nl" || ts.lang === "fr")) return ts.lang;
+    } catch (e) {}
+    return "nl";
+  }
   function t(k, a) { var s = LK.T[lang][k] || k; return a ? s.replace(/\{(\w+)\}/g, function (_, x) { return a[x] != null ? a[x] : ""; }) : s; }
   LK.t = t;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -18,7 +26,44 @@
     document.querySelectorAll("#lang button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.l === lang)); });
     var h = $("helpBody"); h.innerHTML = "";
     t("helpTxt").forEach(function (l) { var e = document.createElement(l.indexOf("## ") === 0 ? "h3" : "p"); e.textContent = l.replace(/^## /, ""); h.appendChild(e); });
+    renderTech();
     renderIdx(); if ($("res").dataset.done) run();
+  }
+  function renderTech() {
+    var box = $("techBox");
+    if (!box) return;
+    box.innerHTML = "";
+    var h = document.createElement("h3");
+    h.textContent = t("techData");
+    box.appendChild(h);
+    var ts = null;
+    try { ts = window.TechSetup && TechSetup.read ? TechSetup.read() : null; } catch (e) {}
+    if (!ts) {
+      var none = document.createElement("p");
+      none.id = "techNone";
+      none.textContent = t("techNone");
+      box.appendChild(none);
+      return;
+    }
+    var ul = document.createElement("ul");
+    ul.id = "techData";
+    function row(id, label, val) {
+      var li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("span");
+      b.textContent = label; s.id = id; s.textContent = val || "—";
+      li.appendChild(b); li.appendChild(s); ul.appendChild(li);
+    }
+    row("techName", t("techName"), ts.name);
+    row("techEmail", t("techMail"), ts.email);
+    row("techPc", t("techPc"), ts.pc);
+    row("techPath", t("techPath"), ts.techtipPath || ts.profile);
+    row("techType", t("techKind"), ts.techType);
+    row("techDate", t("techDate"), ts.setupDate);
+    box.appendChild(ul);
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.id = "techClear"; btn.className = "sec sm";
+    btn.textContent = t("techClear");
+    btn.addEventListener("click", function () { if (window.TechSetup) TechSetup.clear(); renderTech(); });
+    box.appendChild(btn);
   }
 
   /* ---------- indexes ---------- */
