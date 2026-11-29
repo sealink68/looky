@@ -7,10 +7,14 @@
 # pdftotext.exe is downloaded into .\pdftotext\ next to the script (no install).
 # Cache: %LOCALAPPDATA%\Looky\toc-cache.json
 # All functions are defined before the scan starts (Windows PowerShell 5.1).
+# Index and cache JSON are written by this script (plain strings and numbers only).
+# JavaScriptSerializer is not used: on 5.1 it loops on PSObject wrappers.
+# The index file is UTF-8 without BOM. A broken toc-cache.json is ignored.
 #Requires -Version 5.0
 param(
-  [string]$TechTipRoot = $(Join-Path $env:USERPROFILE "dormakaba Group\TechTip - Documenten"),
-  [string]$EgnyteRoot = "Z:\Shared\BEBGS\Services\TECHNICAL SUPPORT\AA- HANDLEIDINGEN - MANUELS"
+  [string]$TechTipRoot = $(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE "dormakaba Group\TechTip - Documenten" } else { "" }),
+  [string]$EgnyteRoot = "Z:\Shared\BEBGS\Services\TECHNICAL SUPPORT\AA- HANDLEIDINGEN - MANUELS",
+  [switch]$SelfTest
 )
 
 function Join-Under([string]$root, [string[]]$parts) {
@@ -98,23 +102,245 @@ function Get-Rel([string]$root, [string]$full) {
   if ($p.StartsWith($r + $sep, [StringComparison]::OrdinalIgnoreCase)) { $p = $p.Substring($r.Length + 1) }
   return ($p -replace '\\', '/')
 }
-function New-JsSer {
-  Add-Type -AssemblyName System.Web.Extensions
-  $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-  $ser.MaxJsonLength = 67108864
-  return $ser
+function Unwrap-Plain($v) {
+  # A one-element array unrolls if it is returned or if .psobject is read, so collections go back untouched.
+  if (($v -is [System.Collections.IEnumerable]) -and -not ($v -is [string]) -and -not ($v -is [System.Collections.IDictionary])) { return ,$v }
+  $guard = 0
+  while ($null -ne $v -and $guard -lt 6) {
+    $base = $v.psobject.BaseObject
+    if ($null -eq $base -or [object]::ReferenceEquals($base, $v)) { break }
+    $notes = @($v.psobject.Properties | Where-Object { $_.MemberType -eq "NoteProperty" })
+    if ($notes.Length -gt 0) { break }
+    $v = $base
+    $guard++
+  }
+  return $v
+}
+function ConvertTo-Plain($v) {
+  $v = Unwrap-Plain $v
+  if ($null -eq $v) { return $null }
+  if ($v -is [bool]) { return [bool]$v }
+  if ($v -is [string]) { return [string]$v }
+  if ($v -is [byte] -or $v -is [int16] -or $v -is [uint16] -or $v -is [int] -or $v -is [uint32] -or $v -is [long] -or $v -is [uint64] -or $v -is [decimal] -or $v -is [double] -or $v -is [single]) {
+    return [long]$v
+  }
+  if ($v -is [System.Collections.IDictionary]) {
+    $h = New-Object System.Collections.Hashtable
+    foreach ($k in @($v.Keys)) { $h[[string](Unwrap-Plain $k)] = ConvertTo-Plain $v[$k] }
+    return ,$h
+  }
+  # Arrays before .psobject: a one-element array unrolls and would be written as an object.
+  if (($v -is [System.Collections.IEnumerable]) -and -not ($v -is [string])) {
+    $list = New-Object System.Collections.ArrayList
+    foreach ($item in @($v)) { [void]$list.Add((ConvertTo-Plain $item)) }
+    return ,$list.ToArray()
+  }
+  $notes = @($v.psobject.Properties | Where-Object { $_.MemberType -eq "NoteProperty" })
+  if ($notes.Length -gt 0) {
+    $h = New-Object System.Collections.Hashtable
+    foreach ($p in $notes) { $h[[string]$p.Name] = ConvertTo-Plain $p.Value }
+    return ,$h
+  }
+  return [string]$v
+}
+function Format-JsonString([string]$s) {
+  $sb = New-Object System.Text.StringBuilder
+  [void]$sb.Append('"')
+  foreach ($ch in $s.ToCharArray()) {
+    $code = [int]$ch
+    if ($code -eq 34) { [void]$sb.Append('\"') }
+    elseif ($code -eq 92) { [void]$sb.Append('\\') }
+    elseif ($code -eq 8) { [void]$sb.Append('\b') }
+    elseif ($code -eq 12) { [void]$sb.Append('\f') }
+    elseif ($code -eq 10) { [void]$sb.Append('\n') }
+    elseif ($code -eq 13) { [void]$sb.Append('\r') }
+    elseif ($code -eq 9) { [void]$sb.Append('\t') }
+    elseif ($code -lt 32) { [void]$sb.Append(('\u{0:x4}' -f $code)) }
+    else { [void]$sb.Append($ch) }
+  }
+  [void]$sb.Append('"')
+  return $sb.ToString()
+}
+function Write-JsonValue($v, $sb) {
+  $v = ConvertTo-Plain $v
+  if ($null -eq $v) { [void]$sb.Append("null"); return }
+  if ($v -is [bool]) { if ($v) { [void]$sb.Append("true") } else { [void]$sb.Append("false") }; return }
+  if ($v -is [string]) { [void]$sb.Append((Format-JsonString $v)); return }
+  if ($v -is [long] -or $v -is [int] -or $v -is [double]) { [void]$sb.Append([string][long]$v); return }
+  if ($v -is [System.Collections.IDictionary]) {
+    [void]$sb.Append("{")
+    $first = $true
+    foreach ($k in @($v.Keys)) {
+      if (-not $first) { [void]$sb.Append(",") }
+      $first = $false
+      [void]$sb.Append((Format-JsonString ([string]$k)))
+      [void]$sb.Append(":")
+      Write-JsonValue $v[$k] $sb
+    }
+    [void]$sb.Append("}")
+    return
+  }
+  if ($v -is [System.Array] -or $v -is [System.Collections.IList]) {
+    [void]$sb.Append("[")
+    $first = $true
+    foreach ($item in @($v)) {
+      if (-not $first) { [void]$sb.Append(",") }
+      $first = $false
+      Write-JsonValue $item $sb
+    }
+    [void]$sb.Append("]")
+    return
+  }
+  [void]$sb.Append((Format-JsonString ([string]$v)))
 }
 function ConvertTo-LookyJson($obj) {
-  if ($PSVersionTable.PSVersion.Major -ge 6) {
-    return (ConvertTo-Json -InputObject $obj -Depth 8 -Compress)
+  $sb = New-Object System.Text.StringBuilder
+  Write-JsonValue $obj $sb
+  return $sb.ToString()
+}
+function Json-Peek {
+  if ($script:jsonPos -ge $script:jsonText.Length) { return [char]0 }
+  return $script:jsonText[$script:jsonPos]
+}
+function Json-Skip {
+  while ($script:jsonPos -lt $script:jsonText.Length) {
+    $c = $script:jsonText[$script:jsonPos]
+    if ($c -eq " " -or $c -eq "`t" -or $c -eq "`n" -or $c -eq "`r") { $script:jsonPos++; continue }
+    break
   }
-  return (New-JsSer).Serialize($obj)
+}
+function Json-ReadString {
+  if ((Json-Peek) -ne '"') { throw "string verwacht" }
+  $script:jsonPos++
+  $sb = New-Object System.Text.StringBuilder
+  while ($script:jsonPos -lt $script:jsonText.Length) {
+    $c = $script:jsonText[$script:jsonPos]
+    $script:jsonPos++
+    if ($c -eq '"') { return $sb.ToString() }
+    if ($c -ne '\') { [void]$sb.Append($c); continue }
+    if ($script:jsonPos -ge $script:jsonText.Length) { throw "escape afgekapt" }
+    $e = $script:jsonText[$script:jsonPos]
+    $script:jsonPos++
+    if ($e -eq '"') { [void]$sb.Append('"') }
+    elseif ($e -eq '\') { [void]$sb.Append('\') }
+    elseif ($e -eq '/') { [void]$sb.Append('/') }
+    elseif ($e -eq 'b') { [void]$sb.Append([char]8) }
+    elseif ($e -eq 'f') { [void]$sb.Append([char]12) }
+    elseif ($e -eq 'n') { [void]$sb.Append([char]10) }
+    elseif ($e -eq 'r') { [void]$sb.Append([char]13) }
+    elseif ($e -eq 't') { [void]$sb.Append([char]9) }
+    elseif ($e -eq 'u') {
+      if ($script:jsonPos + 4 -gt $script:jsonText.Length) { throw "unicode afgekapt" }
+      $hex = $script:jsonText.Substring($script:jsonPos, 4)
+      $script:jsonPos += 4
+      [void]$sb.Append([char][Convert]::ToInt32($hex, 16))
+    } else { [void]$sb.Append($e) }
+  }
+  throw "string niet afgesloten"
+}
+function Json-ReadNumber {
+  $start = $script:jsonPos
+  if ((Json-Peek) -eq '-') { $script:jsonPos++ }
+  while ($script:jsonPos -lt $script:jsonText.Length -and [char]::IsDigit($script:jsonText[$script:jsonPos])) { $script:jsonPos++ }
+  if ($script:jsonPos -eq $start -or ($script:jsonText[$start] -eq '-' -and $script:jsonPos -eq ($start + 1))) { throw "getal" }
+  return [long]$script:jsonText.Substring($start, $script:jsonPos - $start)
+}
+function Json-ParseObject {
+  $script:jsonPos++
+  $h = New-Object System.Collections.Hashtable
+  Json-Skip
+  if ((Json-Peek) -eq '}') { $script:jsonPos++; return ,$h }
+  while ($true) {
+    Json-Skip
+    $key = [string](Json-ReadString)
+    Json-Skip
+    if ((Json-Peek) -ne ':') { throw "dubbele punt ontbreekt" }
+    $script:jsonPos++
+    $h[$key] = Json-ParseValue
+    Json-Skip
+    $c = Json-Peek
+    if ($c -eq ',') { $script:jsonPos++; continue }
+    if ($c -eq '}') { $script:jsonPos++; break }
+    throw "object niet afgesloten"
+  }
+  return ,$h
+}
+function Json-ParseArray {
+  $script:jsonPos++
+  $list = New-Object System.Collections.ArrayList
+  Json-Skip
+  if ((Json-Peek) -eq ']') { $script:jsonPos++; return ,@() }
+  while ($true) {
+    [void]$list.Add((Json-ParseValue))
+    Json-Skip
+    $c = Json-Peek
+    if ($c -eq ',') { $script:jsonPos++; continue }
+    if ($c -eq ']') { $script:jsonPos++; break }
+    throw "array niet afgesloten"
+  }
+  return ,$list.ToArray()
+}
+function Json-ParseValue {
+  Json-Skip
+  $c = Json-Peek
+  if ($c -eq '"') { return Json-ReadString }
+  if ($c -eq '{') { $obj = Json-ParseObject; return ,$obj }
+  if ($c -eq '[') { $arr = Json-ParseArray; return ,$arr }
+  if ($c -eq 't') { $script:jsonPos += 4; return $true }
+  if ($c -eq 'f') { $script:jsonPos += 5; return $false }
+  if ($c -eq 'n') { $script:jsonPos += 4; return $null }
+  if ($c -eq '-' -or [char]::IsDigit($c)) { return Json-ReadNumber }
+  throw ("onverwacht teken bij " + $script:jsonPos)
+}
+function ConvertFrom-LookyJson([string]$text) {
+  if ([string]::IsNullOrWhiteSpace($text)) { throw "leeg" }
+  $script:jsonText = $text
+  if ([int]$script:jsonText[0] -eq 0xFEFF) { $script:jsonText = $script:jsonText.Substring(1) }
+  $script:jsonPos = 0
+  $v = Json-ParseValue
+  Json-Skip
+  if ($script:jsonPos -lt $script:jsonText.Length) { throw "rest na JSON" }
+  return $v
 }
 function Read-JsonFile([string]$path) {
   if (-not (Test-Path -LiteralPath $path)) { return $null }
-  $text = [IO.File]::ReadAllText($path, $script:Utf8)
-  if ($PSVersionTable.PSVersion.Major -ge 6) { return ($text | ConvertFrom-Json -AsHashtable) }
-  return (New-JsSer).DeserializeObject($text)
+  if (-not $script:Utf8) { $script:Utf8 = New-Object System.Text.UTF8Encoding $false }
+  try {
+    $text = [IO.File]::ReadAllText($path, $script:Utf8)
+    $obj = ConvertFrom-LookyJson $text
+    if (-not ($obj -is [System.Collections.IDictionary])) { throw "geen object" }
+    return $obj
+  } catch {
+    Write-Host ("JSON genegeerd (ongeldig, wordt opnieuw opgebouwd): {0}" -f $path)
+    return $null
+  }
+}
+function Invoke-JsonSelfTest {
+  $path = "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/a.pdf"
+  $entry = New-Object System.Management.Automation.PSObject
+  $entry | Add-Member -NotePropertyName share -NotePropertyValue ([psobject]"egnyte")
+  $entry | Add-Member -NotePropertyName path -NotePropertyValue ([psobject]$path)
+  $entry | Add-Member -NotePropertyName size -NotePropertyValue ([psobject]([int64]42))
+  $entry | Add-Member -NotePropertyName lastModified -NotePropertyValue ([psobject]([int64]1700000000000))
+  $entry | Add-Member -NotePropertyName toc -NotePropertyValue ([psobject]"es-200")
+  $entry | Add-Member -NotePropertyName quote -NotePropertyValue ([psobject]"hij zei `"a\b`"")
+  $doc = @{ app = [psobject]"looky"; version = [psobject]6; count = [psobject]1; flag = [psobject]$true; entries = @($entry) }
+  $json = ConvertTo-LookyJson $doc
+  if ($json.IndexOf("Dormakaba.  ESA-ESC") -lt 0) { Write-Error "dubbele spatie weg"; exit 1 }
+  $back = ConvertFrom-LookyJson $json
+  $entries = $back["entries"]
+  if (-not ($entries -is [System.Array]) -or $entries.Length -ne 1) { Write-Error "array uit elkaar gevallen"; exit 1 }
+  if ([string]$entries[0]["path"] -ne $path) { Write-Error "pad"; exit 1 }
+  if ([long]$entries[0]["size"] -ne 42) { Write-Error "grootte"; exit 1 }
+  if ([long]$entries[0]["lastModified"] -ne 1700000000000) { Write-Error "tijd"; exit 1 }
+  if ([string]$entries[0]["quote"] -ne "hij zei `"a\b`"") { Write-Error "aanhaling"; exit 1 }
+  if ($back["flag"] -ne $true) { Write-Error "bool"; exit 1 }
+  $bad = Join-Path ([IO.Path]::GetTempPath()) ("looky-bad-" + [guid]::NewGuid().ToString() + ".json")
+  [IO.File]::WriteAllText($bad, "{ dit is geen json", $script:Utf8)
+  if ($null -ne (Read-JsonFile $bad)) { Write-Error "ongeldige cache niet genegeerd"; exit 1 }
+  Remove-Item -LiteralPath $bad -Force -ErrorAction SilentlyContinue
+  Write-Host ("SELFTEST_JSON=" + $json)
+  Write-Host "SELFTEST_OK"
 }
 function Ensure-PdfToText {
   $dir = Join-Path $PSScriptRoot "pdftotext"
@@ -191,6 +417,8 @@ function Add-Tree([string]$root, [string]$share, [string]$source) {
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$script:Utf8 = New-Object System.Text.UTF8Encoding $false
+if ($SelfTest) { Invoke-JsonSelfTest; exit 0 }
 $RulesPath = Join-Path $PSScriptRoot "toc_rules.json"
 $Rules = Get-Content -LiteralPath $RulesPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $script:SearchPages = [int]$Rules.searchPages
@@ -199,7 +427,6 @@ $script:Headings = @{}
 $script:Stop = @{}
 foreach ($h in $Rules.headings) { $script:Headings[[string]$h] = $true }
 foreach ($w in $Rules.stopwords) { $script:Stop[[string]$w] = $true }
-$script:Utf8 = New-Object System.Text.UTF8Encoding $false
 $script:LeadRe = [regex]'(?:\s*[.\u00b7…]{2,}\s*)+'
 $script:TrailRe = [regex]'\s+\d{1,4}\s*$'
 $script:CleanRe = [regex]'[^a-z0-9 ]+'
@@ -218,8 +445,13 @@ if (-not (Test-Path -LiteralPath $TechTipRoot)) {
 }
 $outFile = Join-Under $TechTipRoot @("General", "Upload", "looky-index.json")
 $prev = Read-JsonFile $outFile
-if ($prev -and $prev["entries"]) {
-  foreach ($e in $prev["entries"]) {
+$prevEntries = $null
+if ($prev -and (Has-Key $prev "entries")) { $prevEntries = $prev["entries"] }
+if ($prevEntries -is [System.Collections.IDictionary]) { $prevEntries = @($prevEntries) }
+if ($prevEntries) {
+  foreach ($e in @($prevEntries)) {
+    if (-not ($e -is [System.Collections.IDictionary])) { continue }
+    if (-not (Has-Key $e "share") -or -not (Has-Key $e "path")) { continue }
     $script:old[[string]$e["share"] + "`0" + [string]$e["path"]] = $e
   }
 }
@@ -248,7 +480,7 @@ if (-not $localApp) { $localApp = [IO.Path]::GetTempPath() }
 $cachePath = Join-Under $localApp @("Looky", "toc-cache.json")
 $cache = Read-JsonFile $cachePath
 $cacheFiles = @{}
-if ($cache -and (Has-Key $cache "files") -and $cache["files"]) { $cacheFiles = $cache["files"] }
+if ($cache -and (Has-Key $cache "files") -and ($cache["files"] -is [System.Collections.IDictionary])) { $cacheFiles = $cache["files"] }
 $newCache = @{}
 $exe = $null
 $reread = 0
@@ -264,8 +496,12 @@ foreach ($item in $pdfs) {
   $cached = $false
   if (Has-Key $cacheFiles $full) {
     $row = $cacheFiles[$full]
-    if ([int64]$row["size"] -eq [int64]$item.size -and [int64]$row["mtime"] -eq [int64]$item.lastModified) {
-      $toc = [string]$row["toc"]; $fromCache++; $cached = $true
+    if (($row -is [System.Collections.IDictionary]) -and (Has-Key $row "size") -and (Has-Key $row "mtime")) {
+      try {
+        if ([long](Unwrap-Plain $row["size"]) -eq [long]$item.size -and [long](Unwrap-Plain $row["mtime"]) -eq [long]$item.lastModified) {
+          $toc = [string](Unwrap-Plain $row["toc"]); $fromCache++; $cached = $true
+        }
+      } catch { $cached = $false }
     }
   }
   if (-not $cached) {
@@ -276,10 +512,10 @@ foreach ($item in $pdfs) {
       $toc = ""
     } else {
       $toc = Get-TocText $raw
-      $newCache[$full] = @{ size = $item.size; mtime = $item.lastModified; toc = [string]$toc }
+      $newCache[[string]$full] = @{ size = [long]$item.size; mtime = [long]$item.lastModified; toc = [string]$toc }
     }
   } else {
-    $newCache[$full] = @{ size = $item.size; mtime = $item.lastModified; toc = [string]$toc }
+    $newCache[[string]$full] = @{ size = [long]$item.size; mtime = [long]$item.lastModified; toc = [string]$toc }
   }
   if ($toc) { $item["toc"] = $toc }
 }
@@ -288,18 +524,18 @@ Write-Progress -Activity "Looky inhoudstafel" -Completed
 $entries = New-Object System.Collections.ArrayList
 foreach ($item in $script:list) {
   $pub = @{
-    share = $item.share; source = $item.source; path = $item.path; name = $item.name
-    ext = $item.ext; size = $item.size; lastModified = $item.lastModified
+    share = [string]$item.share; source = [string]$item.source; path = [string]$item.path; name = [string]$item.name
+    ext = [string]$item.ext; size = [long]$item.size; lastModified = [long]$item.lastModified
   }
   foreach ($field in @("family", "submodel", "dossier", "toc")) {
-    if ($item.Contains($field) -and $item[$field]) { $pub[$field] = $item[$field] }
+    if ($item.Contains($field) -and $item[$field]) { $pub[$field] = [string](Unwrap-Plain $item[$field]) }
   }
   [void]$entries.Add($pub)
 }
 $doc = @{
-  app = "looky"; version = $ver; generated = [DateTime]::UtcNow.ToString("o")
-  count = $entries.Count; skipped = $script:skipped
-  shares = @("ESC_Share", "ESA_Share"); sources = @("techtip", "egnyte"); entries = $entries
+  app = [string]"looky"; version = [int]$ver; generated = [string]([DateTime]::UtcNow.ToString("o"))
+  count = [int]$entries.Count; skipped = [int]$script:skipped
+  shares = @([string]"ESC_Share", [string]"ESA_Share"); sources = @([string]"techtip", [string]"egnyte"); entries = $entries
 }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $outFile) | Out-Null
 $json = ConvertTo-LookyJson $doc

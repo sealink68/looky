@@ -82,9 +82,18 @@ def scan_ps1_case():
         ])
         TOC.write_text_pdf(os.path.join(eg, "notoc.pdf"), [["Installation manual", "No heading here."]])
         local_app = os.path.join(work, "localapp")
-        os.makedirs(local_app)
+        os.makedirs(os.path.join(local_app, "Looky"))
+        open(os.path.join(local_app, "Looky", "toc-cache.json"), "w", encoding="utf-8").write("{ dit is geen json")
         env = os.environ.copy()
         env["LOCALAPPDATA"] = local_app
+        rs = subprocess.run([pwsh, "-NoProfile", "-File", os.path.join(script_dir, "scan.ps1"), "-SelfTest"], capture_output=True, text=True, cwd=work)
+        if rs.returncode != 0:
+            print(rs.stdout)
+            print(rs.stderr)
+        line = next((ln.split("=", 1)[1] for ln in rs.stdout.splitlines() if ln.startswith("SELFTEST_JSON=")), "")
+        data = json.loads(line) if line else {}
+        ent = (data.get("entries") or [{}])[0]
+        ok("scan.ps1: JSON writer round-trips PSObject values", rs.returncode == 0 and "SELFTEST_OK" in rs.stdout and isinstance(data.get("entries"), list) and len(data.get("entries") or []) == 1 and ent.get("path") == "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/a.pdf" and ent.get("size") == 42 and ent.get("quote") == 'hij zei "a\\b"' and data.get("flag") is True and "ongeldig" in rs.stdout)
         cmd = [pwsh, "-NoProfile", "-File", os.path.join(script_dir, "scan.ps1"), "-TechTipRoot", tech, "-EgnyteRoot", os.path.join(work, "AA- HANDLEIDINGEN - MANUELS")]
         r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=work)
         if r.returncode != 0:
@@ -97,7 +106,8 @@ def scan_ps1_case():
         eg_key = "egnyte/Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/manual.pdf"
         eg_hit = by.get(eg_key, {})
         esc_hit = by.get("ESC_Share/Algemeen/handleiding.pdf", {})
-        ok("scan.ps1: runs standalone and writes one index", r.returncode == 0 and idx.get("app") == "looky" and idx.get("version") == 6 and isinstance(entries, list))
+        raw_idx = open(idx_path, "rb").read() if os.path.isfile(idx_path) else b""
+        ok("scan.ps1: runs standalone and writes one index", r.returncode == 0 and "ongeldig" in r.stdout and idx.get("app") == "looky" and idx.get("version") == 6 and isinstance(entries, list) and not raw_idx.startswith(b"\xef\xbb\xbf") and "Dormakaba.  ESA-ESC".encode("utf-8") in raw_idx)
         ok("scan.ps1: skips temps, keeps double-space path, TOC only",
            "notes.tmp" not in json.dumps(entries) and "~$lock.docx" not in json.dumps(entries)
            and eg_hit.get("path", "").count("Dormakaba.  ESA-ESC") == 1
