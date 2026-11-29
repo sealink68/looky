@@ -27,7 +27,7 @@ Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so Sh
 powershell -ExecutionPolicy Bypass -File tools\scan.ps1
 ```
 
-The first run downloads portable `pdftotext.exe` (Xpdf tools 4.06, GPL, official zip) into `tools/pdftotext/` if it is not there. See `tools/pdftotext/README.md`. Progress is printed per PDF. A cache at `%LOCALAPPDATA%\Looky\toc-cache.json` skips a PDF when path, size and last-write time are unchanged. Reload the index on iPhone afterwards. The browser button “Index bijwerken” does not read PDF text; it keeps an existing `toc` when the file size and time still match.
+The first run downloads portable `pdftotext.exe` (Xpdf tools 4.06, GPL, official zip) into `pdftotext\` next to `scan.ps1` if it is not there. See `tools/pdftotext/README.md`. The script and `toc_rules.json` can also live alone in any folder. Progress is printed per PDF. A cache at `%LOCALAPPDATA%\Looky\toc-cache.json` skips a PDF when path, size and last-write time are unchanged. Reload the index on iPhone afterwards. The browser button “Index bijwerken” does not read PDF text; it keeps an existing `toc` when the file size and time still match.
 
 On generated sample PDFs (no customer files) a short TOC is about 80 bytes, two pages of distinct terms about 500 bytes, and the field never exceeds 2048 bytes. A thousand PDFs of which half have a TOC add on the order of 40–250 KB, not the full text.
 family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Suggestions = families and models found in the loaded index.

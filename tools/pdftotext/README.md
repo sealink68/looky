@@ -2,7 +2,7 @@
 
 `tools/scan.ps1` extracts table-of-contents text with **pdftotext** from the [Xpdf command-line tools](https://www.xpdfreader.com/download.html) (Glyph & Cog, GPL). No installer.
 
-The script looks for `tools/pdftotext/pdftotext.exe`. If that file is missing it downloads the official Windows zip
+The script looks for `pdftotext.exe` in a `pdftotext` folder **next to `scan.ps1`** (in this repo that is `tools/pdftotext/`). A copy of the script in another folder, with only `toc_rules.json` beside it, uses `.\pdftotext\pdftotext.exe` there. If that file is missing it downloads the official Windows zip
 
 `https://dl.xpdfreader.com/xpdf-tools-win-4.06.zip`
 

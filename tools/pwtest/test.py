@@ -43,6 +43,76 @@ def toc_cases():
     busy = TOC.extract_pdf(path); _os.remove(path)
     ok("toc: two distinct pages stay compact", "klem00" in busy and "klem67" in busy and "uniekkern" not in busy and len(busy.encode()) < 600)
 toc_cases()
+def scan_ps1_case():
+    import shutil
+    pwsh = shutil.which("pwsh")
+    if not pwsh:
+        ok("scan.ps1: pwsh available", False)
+        return
+    work = tempfile.mkdtemp()
+    try:
+        script_dir = os.path.join(work, "Looky-tools")
+        os.makedirs(script_dir)
+        shutil.copy(os.path.join(ROOT, "tools/scan.ps1"), os.path.join(script_dir, "scan.ps1"))
+        shutil.copy(os.path.join(ROOT, "tools/toc_rules.json"), os.path.join(script_dir, "toc_rules.json"))
+        exe_dir = os.path.join(script_dir, "pdftotext")
+        os.makedirs(exe_dir)
+        shutil.copy(shutil.which("pdftotext"), os.path.join(exe_dir, "pdftotext.exe"))
+        os.chmod(os.path.join(exe_dir, "pdftotext.exe"), 0o755)
+        tech = os.path.join(work, "TechTip - Documenten")
+        esc = os.path.join(tech, "ESC_Share", "Algemeen")
+        os.makedirs(esc)
+        open(os.path.join(esc, "notes.tmp"), "w").write("x")
+        open(os.path.join(tech, "ESC_Share", "~$lock.docx"), "w").write("x")
+        open(os.path.join(esc, "readme.txt"), "w").write("hello")
+        TOC.write_text_pdf(os.path.join(esc, "handleiding.pdf"), [
+            ["ES200 user manual"],
+            ["Inhoudsopgave", "Montage schuifdeur ........ 4", "Sensor ES-200 ............. 9"],
+            ["Kalibratie ................ 14"],
+            ["Dit hoofdstuk noemt uniekkern en hoort niet in de index."],
+        ])
+        os.makedirs(os.path.join(tech, "ESA_Share"))
+        open(os.path.join(tech, "ESA_Share", "leeg.txt"), "w").write("y")
+        eg = os.path.join(work, "AA- HANDLEIDINGEN - MANUELS", "Handleidingen - Manuels", "001 Dormakaba.  ESA-ESC")
+        os.makedirs(eg)
+        TOC.write_text_pdf(os.path.join(eg, "manual.pdf"), [
+            ["Cover"],
+            ["Inhoudsopgave", "Sensor ES-200 ............. 3", "Onderhoud 255166-02650 .... 8"],
+            ["Volledige tekst uniekkern staat hier."],
+        ])
+        TOC.write_text_pdf(os.path.join(eg, "notoc.pdf"), [["Installation manual", "No heading here."]])
+        local_app = os.path.join(work, "localapp")
+        os.makedirs(local_app)
+        env = os.environ.copy()
+        env["LOCALAPPDATA"] = local_app
+        cmd = [pwsh, "-NoProfile", "-File", os.path.join(script_dir, "scan.ps1"), "-TechTipRoot", tech, "-EgnyteRoot", os.path.join(work, "AA- HANDLEIDINGEN - MANUELS")]
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=work)
+        if r.returncode != 0:
+            print(r.stdout)
+            print(r.stderr)
+        idx_path = os.path.join(tech, "General", "Upload", "looky-index.json")
+        idx = json.load(open(idx_path, encoding="utf-8")) if os.path.isfile(idx_path) else {}
+        entries = idx.get("entries") or []
+        by = {e["share"] + "/" + e["path"]: e for e in entries}
+        eg_key = "egnyte/Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/manual.pdf"
+        eg_hit = by.get(eg_key, {})
+        esc_hit = by.get("ESC_Share/Algemeen/handleiding.pdf", {})
+        ok("scan.ps1: runs standalone and writes one index", r.returncode == 0 and idx.get("app") == "looky" and idx.get("version") == 6 and isinstance(entries, list))
+        ok("scan.ps1: skips temps, keeps double-space path, TOC only",
+           "notes.tmp" not in json.dumps(entries) and "~$lock.docx" not in json.dumps(entries)
+           and eg_hit.get("path", "").count("Dormakaba.  ESA-ESC") == 1
+           and "es-200" in eg_hit.get("toc", "") and "255166-02650" in eg_hit.get("toc", "") and "uniekkern" not in eg_hit.get("toc", "")
+           and "sensor" in esc_hit.get("toc", "") and "uniekkern" not in esc_hit.get("toc", "")
+           and by.get("egnyte/Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/notoc.pdf") and "toc" not in by["egnyte/Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/notoc.pdf"]
+           and "ESC_Share/Algemeen/readme.txt" in by and idx.get("skipped", 0) >= 2)
+        r2 = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=work)
+        if r2.returncode != 0:
+            print(r2.stdout)
+            print(r2.stderr)
+        ok("scan.ps1: second run uses the TOC cache", r2.returncode == 0 and "opnieuw gelezen: 0" in r2.stdout and "uit cache: 3" in r2.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+scan_ps1_case()
 TREE = {"TechTip - Documenten": {
   "ESC_Share": {
     "projecten": {
