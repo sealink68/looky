@@ -1,6 +1,8 @@
 """Looky Playwright tests: PC (FS Access mock), iPhone + iPad (no FS Access, file input), offline, language.
 Run: /workspace/pwenv/bin/python tools/pwtest/test.py"""
 import json, os, sys, threading, http.server, functools, subprocess, tempfile, base64
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
+import toc_keywords as TOC
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MOCK = os.path.join(ROOT, "tools/pwtest/mock.js")
@@ -11,6 +13,36 @@ URL = "http://127.0.0.1:8766/index.html"
 res = []
 def ok(n, c): res.append((n, bool(c))); print(("PASS " if c else "FAIL ") + n)
 ok("sw.js precache up to date", subprocess.run([sys.executable, os.path.join(ROOT, "tools/gen_precache.py"), "--check"]).returncode == 0)
+def toc_cases():
+    import os as _os
+    short = ["ES200 user manual",
+             "Inhoudsopgave\nMontage schuifdeur ........ 4\nSensor ES-200 ............. 9\nOnderhoud 255166-02650 .... 12\nDe en van het een ......... 3",
+             "Kalibratie ................ 14\nVeiligheid ................ 18",
+             "Dit hoofdstuk beschrijft de installatie van de uniekkern volledig."]
+    fd, path = tempfile.mkstemp(suffix=".pdf"); _os.close(fd)
+    TOC.write_text_pdf(path, [p.split("\n") for p in short])
+    got = TOC.extract_pdf(path)
+    _os.remove(path)
+    ok("toc: short PDF keeps codes, drops stopwords and body", got == TOC.extract(short) and "es-200" in got and "255166-02650" in got and "kalibratie" in got and "uniekkern" not in got and " de " not in (" " + got + " ") and len(got.encode()) == 77)
+    med = ["Couverture", "Table des matières\nReglage parametre capteur ........ 4", "Chapitre sans sommaire uniekkern."]
+    fd, path = tempfile.mkstemp(suffix=".pdf"); _os.close(fd)
+    TOC.write_text_pdf(path, [p.split("\n") for p in med])
+    medgot = TOC.extract_pdf(path); _os.remove(path)
+    ok("toc: accented heading, no full text", "capteur" in medgot and "uniekkern" not in medgot and "matieres" not in medgot)
+    late = ["intro"] * 10 + ["Inhoudsopgave\nSensor ........ 4"]
+    ok("toc: heading after page 10 is ignored", TOC.extract(late) == "")
+    ok("toc: Inhalt inside a sentence is not a heading", TOC.extract(["Der Inhalt dieser Anleitung steht hier."]) == "")
+    ok("toc: blank and no-heading PDFs stay empty", TOC.extract(["", ""]) == "" and TOC.extract(["Installation manual\nNo heading here."]) == "")
+    huge = TOC.keywords("\n".join("onderdeel%04d" % i for i in range(400)))
+    ok("toc: keyword field stays within 2 KB", 0 < len(huge.encode()) <= 2048 and "onderdeel0399" not in huge)
+    words = ["klem%02d" % i for i in range(70)]
+    p1 = "Inhoudsopgave\n" + "\n".join("%s ........ %d" % (words[i], i + 1) for i in range(34))
+    p2 = "\n".join("%s ........ %d" % (words[i], i + 1) for i in range(34, 68))
+    fd, path = tempfile.mkstemp(suffix=".pdf"); _os.close(fd)
+    TOC.write_text_pdf(path, [x.split("\n") for x in ["cover", p1, p2, "Hoofdstuk uniekkern hoort niet in de index."]])
+    busy = TOC.extract_pdf(path); _os.remove(path)
+    ok("toc: two distinct pages stay compact", "klem00" in busy and "klem67" in busy and "uniekkern" not in busy and len(busy.encode()) < 600)
+toc_cases()
 TREE = {"TechTip - Documenten": {
   "ESC_Share": {
     "projecten": {
@@ -76,11 +108,11 @@ with sync_playwright() as p:
     ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
     written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
-    ok("pc: combined index version, both shares, per-entry share", written["version"] == 5 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 6 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
     ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
     ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
     ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    ok("pc: version shown", pg.inner_text("#appVer") == "v5")
+    ok("pc: version shown", pg.inner_text("#appVer") == "v6")
     e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
     e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
@@ -175,8 +207,8 @@ with sync_playwright() as p:
     pg.evaluate("__root.c.ESC_Share.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.ESC_Share.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
     pg.locator(".idx[data-share=ESC_Share] .upd").click(); pg.wait_for_timeout(500)
     ok("pc: renew asks permission + rescans", "request" in pg.evaluate("__log") and "ESC_Share : 14 fichiers" in pg.inner_text("#idxList"))
-    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody"))
-    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody")); pg.click("#helpClose")
+    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody") and "trouvé dans le sommaire" in pg.inner_text("#helpBody"))
+    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody")); pg.click("#helpClose")
     pg.screenshot(path="/workspace/looky_pc.png", full_page=True); ctx.close()
     tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); bad = os.path.join(tmp, "bad.json")
     json.dump(written, open(f1, "w")); open(bad, "w").write("{\"x\":1}")
@@ -310,6 +342,33 @@ with sync_playwright() as p:
     pg.fill("#q", ""); pg.evaluate("() => { var u = document.querySelector('#q ~ .cbl'); if (u) u.hidden = true; }"); pg.wait_for_timeout(250)
     pg.click("#srcTech"); pg.wait_for_timeout(200); ok("iphone: source TechTip hides Egnyte", names(pg) == ["a.pdf"])
     pg.click("#srcEgnyte"); pg.wait_for_timeout(200); ok("iphone: source Egnyte hides TechTip", names(pg) == [PDF])
+    ctx.close()
+    toc_path = os.path.join(tmp, "toc.json")
+    json.dump({"app": "looky", "version": 6, "generated": "2026-11-29T12:00:00.000Z", "entries": [
+        {"share": "ESC_Share", "source": "techtip", "path": "Algemeen/schuifdeur.pdf", "name": "schuifdeur.pdf", "ext": ".pdf", "size": 20, "lastModified": 100},
+        {"share": "egnyte", "source": "egnyte", "path": "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/manual.pdf", "name": "manual.pdf", "ext": ".pdf", "size": 30, "lastModified": 9000, "toc": "montage schuifdeur sensor es-200 kalibratie"},
+        {"share": "ESC_Share", "source": "techtip", "path": "Algemeen/oud.pdf", "name": "oud.pdf", "ext": ".pdf", "size": 10, "lastModified": 50}
+    ]}, open(toc_path, "w"))
+    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
+    pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
+    pg.set_input_files("#file", toc_path); pg.wait_for_selector(".idx")
+    def raw_names(page):
+        return page.evaluate("() => Array.prototype.map.call(document.querySelectorAll('#res .rn'), function (e) { return (e.childNodes[0] ? e.childNodes[0].textContent : '').trim(); })")
+    setq(pg, q="schuifdeur")
+    ok("toc: filename match ranks above a newer TOC match", raw_names(pg) == ["schuifdeur.pdf", "manual.pdf"] and pg.locator("#res li.r").nth(1).locator(".toc-hint").inner_text() == "gevonden in inhoudstafel" and pg.locator("#res li.r").nth(0).locator(".toc-hint").count() == 0)
+    setq(pg, q="sensor")
+    ok("toc: keyword search hits contents only", raw_names(pg) == ["manual.pdf"] and pg.locator(".toc-hint").inner_text() == "gevonden in inhoudstafel" and pg.locator("#res a.eg").count() == 1)
+    pg.click("#srcTech"); pg.wait_for_timeout(200); ok("toc: TechTip filter hides an Egnyte TOC hit", raw_names(pg) == [])
+    pg.click("#srcEgnyte"); pg.wait_for_timeout(200); ok("toc: Egnyte filter keeps the TOC hit", raw_names(pg) == ["manual.pdf"])
+    pg.click("#lang button[data-l=fr]"); pg.wait_for_timeout(200); ok("toc: FR hint", pg.locator(".toc-hint").inner_text() == "trouvé dans le sommaire")
+    kept = pg.evaluate("""() => {
+      var prev = [{share:'egnyte', path:'a.pdf', size:5, lastModified:9, toc:'sensor es-200'}];
+      var same = LK.carryToc([{share:'egnyte', path:'a.pdf', size:5, lastModified:9, name:'a.pdf'}], prev);
+      var changed = LK.carryToc([{share:'egnyte', path:'a.pdf', size:6, lastModified:9, name:'a.pdf'}], prev);
+      var names = LK.carryToc([{share:'egnyte', path:'a.pdf', size:0, lastModified:0, name:'a.pdf'}], prev);
+      return {same: same[0].toc, changed: changed[0].toc || '', names: names[0].toc};
+    }""")
+    ok("toc: unchanged and names-only scans keep toc, a changed file drops it", kept["same"] == "sensor es-200" and kept["changed"] == "" and kept["names"] == "sensor es-200")
     ctx.close()
     b.close()
 fail = [n for n, c in res if not c]

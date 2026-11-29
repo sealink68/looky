@@ -1,0 +1,38 @@
+{
+  "searchPages": 10,
+  "maxBytes": 2048,
+  "headings": [
+    "inhaltsverzeichnis",
+    "inhalt",
+    "contents",
+    "table of contents",
+    "sommaire",
+    "table des matieres",
+    "inhoud",
+    "inhoudsopgave"
+  ],
+  "stopwords": [
+    "aan", "about", "after", "all", "als", "also", "am", "an", "and", "another", "any", "are", "as", "at", "au", "auch", "auf", "aus", "aux", "avec",
+    "be", "before", "bei", "bij", "bin", "bis", "bist", "blz", "both", "but", "by", "bzw",
+    "ca", "can", "car", "ce", "ces", "cet", "cette", "chez", "contents", "could",
+    "da", "dan", "das", "dass", "dat", "de", "dein", "dem", "den", "der", "des", "deshalb", "dessen", "deze", "die", "dies", "diese", "dieser", "dieses", "dit", "doch", "does", "donc", "dont", "do", "dort", "du", "durch", "ein",
+    "each", "een", "eine", "einem", "einen", "einer", "eines", "elle", "en", "er", "es", "est", "et", "ete", "etre", "euer", "eure",
+    "few", "for", "from", "fur", "für",
+    "haar", "had", "hatte", "hatten", "hebben", "hem", "her", "het", "hier", "hij", "hin", "hinter", "his", "hoe", "hun",
+    "ich", "if", "ihr", "ihre", "ihrem", "ihren", "ihrer", "ik", "il", "im", "in", "inhalt", "inhaltsverzeichnis", "inhoud", "inhoudsopgave", "into", "is", "ist", "it", "its",
+    "ja", "je", "jede", "jedem", "jeden", "jeder", "jedes", "jener",
+    "kann", "kan", "kein", "keine", "keinem", "kon", "können",
+    "la", "le", "les", "leur", "leurs", "lui",
+    "ma", "maar", "mais", "matiere", "matieres", "me", "meer", "mein", "meine", "meme", "mes", "met", "mijn", "mij", "mit", "moi", "mon", "more", "most", "muss", "müssen",
+    "naar", "nach", "ne", "nicht", "niet", "ni", "no", "nog", "nor", "nos", "not", "notre", "nous", "nu", "nun", "nur",
+    "ob", "oder", "of", "off", "om", "on", "onder", "only", "ons", "ont", "ook", "op", "or", "ou", "our", "out", "over",
+    "pag", "page", "pages", "pagina", "par", "pas", "per", "plus", "pour", "qu", "que", "qui",
+    "reeds", "sa", "se", "sein", "seine", "ses", "she", "should", "sich", "sie", "sind", "so", "solche", "sommaire", "some", "son", "sont", "sowie", "such", "sur",
+    "ta", "te", "tegen", "tes", "than", "that", "the", "their", "them", "then", "there", "these", "they", "this", "those", "to", "toch", "toen", "toi", "ton", "tot", "tout", "tous", "toute", "toutes", "tu",
+    "uber", "uit", "um", "und", "under", "uns", "unser", "unter", "up", "uw",
+    "van", "veel", "via", "vom", "von", "voor", "vor", "vos", "votre", "vous",
+    "want", "war", "waren", "was", "wat", "we", "wel", "weiter", "wenn", "wer", "werd", "werden", "what", "when", "where", "which", "who", "wie", "wieder", "wij", "will", "wir", "wird", "with", "wo", "worden", "wordt", "would",
+    "you", "your",
+    "zal", "ze", "zei", "zijn", "zo", "zu", "zum", "zur", "zwar", "zonder"
+  ]
+}

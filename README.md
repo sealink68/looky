@@ -16,8 +16,20 @@ Techs sync the TechTip library themselves first, including **General**. On every
 
 ## Index format (`General/Upload/looky-index.json`, one file for both shares)
 Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
-`{app:"looky", version:5, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], sources:["techtip","egnyte"], entries:[{share, source?, path, name, ext, size, lastModified, family?, submodel?, dossier?}]}`
-Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder. Egnyte manuals are the same file, with `source:"egnyte"` and `share:"egnyte"`. Entries without `source` are TechTip. `LK.CFG.EGNYTE.WEB` is the verified folder view (`index.do#storage/files/1/…?p=`). A file link opens that file's parent folder; a direct file link is not used.
+`{app:"looky", version:6, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share"], sources:["techtip","egnyte"], entries:[{share, source?, path, name, ext, size, lastModified, family?, submodel?, dossier?, toc?}]}`
+Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder. Egnyte manuals are the same file, with `source:"egnyte"` and `share:"egnyte"`. Entries without `source` are TechTip. `toc`, when present, is a short list of words from the PDF table of contents only (capped at 2 KB). Files without a TOC omit the field. `LK.CFG.EGNYTE.WEB` is the verified folder view (`index.do#storage/files/1/…?p=`). A file link opens that file's parent folder; a direct file link is not used.
+
+## Inhoudstafel (PC)
+
+`tools/scan.ps1` walks ESC_Share, ESA_Share and `Z:\Shared\BEBGS\Services\TECHNICAL SUPPORT\AA- HANDLEIDINGEN - MANUELS`, and writes `General\Upload\looky-index.json`. For every PDF it reads only the first 10 pages, keeps the TOC page plus at most one following page, and stores distinct words (`toc`). Page numbers, dot leaders, stopwords and words shorter than 3 characters are dropped; product codes and part numbers stay. Image-only PDFs and files without a TOC keep name/path search.
+
+```
+powershell -ExecutionPolicy Bypass -File tools\scan.ps1
+```
+
+The first run downloads portable `pdftotext.exe` (Xpdf tools 4.06, GPL, official zip) into `tools/pdftotext/` if it is not there. See `tools/pdftotext/README.md`. Progress is printed per PDF. A cache at `%LOCALAPPDATA%\Looky\toc-cache.json` skips a PDF when path, size and last-write time are unchanged. Reload the index on iPhone afterwards. The browser button “Index bijwerken” does not read PDF text; it keeps an existing `toc` when the file size and time still match.
+
+On generated sample PDFs (no customer files) a short TOC is about 80 bytes, two pages of distinct terms about 500 bytes, and the field never exceeds 2048 bytes. A thousand PDFs of which half have a TOC add on the order of 40–250 KB, not the full text.
 family/dossier derived generically: folder under the first "projecten"-like folder (projecten/projects/projets/projekte/dossiers), else under the top-level folder (only when the file sits inside a dossier folder). ESC_tool names `<Family>_<SubModel>_<Dossier>_<stamp>.<ext>` add the sub-model. Suggestions = families and models found in the loaded index.
 
 ## Logo / icons

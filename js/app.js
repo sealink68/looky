@@ -143,8 +143,13 @@
         var name = ix.shares[i];
         try { HANDLES[name] = await root.getDirectoryHandle(name); await LK.hSet(name, HANDLES[name]); } catch (e) {}
       }
+      var prev = [];
+      Object.keys(IX).forEach(function (s) { (IX[s].entries || []).forEach(function (e) { prev.push(e); }); });
+      LK.carryToc(ix.entries, prev);
+      var egEntries = (IX.egnyte && IX.egnyte.entries) || [];
+      LK.carryToc(egEntries, prev);
       lastTechSkip = ix.skipped || 0;
-      var packed = LK.combineIndex(ix, (IX.egnyte && IX.egnyte.entries) || [], lastEgSkip);
+      var packed = LK.combineIndex(ix, egEntries, lastEgSkip);
       var sum = { f: C.INDEX, n: packed.count, k: packed.skipped || 0 };
       try { await LK.writeIndex(root, packed); msg(t("idxDone", sum)); }
       catch (e) { msg(t("idxWriteErr", { e: e.message || e }) + " " + t("idxSum", sum), true); }
@@ -175,10 +180,11 @@
       if (ix.cancelled || egnyteCancel) { egMsg(t("egnyteCancelled")); return; }
       lastEgSkip = ix.skipped || 0;
       var techEntries = [];
+      var prev = [];
       Object.keys(IX).forEach(function (s) {
-        if (s === "egnyte") return;
-        (IX[s].entries || []).forEach(function (e) { techEntries.push(e); });
+        (IX[s].entries || []).forEach(function (e) { prev.push(e); if (s !== "egnyte") techEntries.push(e); });
       });
+      LK.carryToc(ix.entries, prev);
       var packed = LK.combineIndex({ entries: techEntries, skipped: lastTechSkip, shares: C.SHARES.slice(), generated: new Date().toISOString() }, ix.entries, lastEgSkip);
       if (LIB) {
         try { await LK.writeIndex(LIB, packed); }
@@ -334,6 +340,11 @@
       li.innerHTML = '<div class="rn"></div><div class="rp"></div><div class="rm"></div><div class="ra"></div>';
       var eg = e.source === "egnyte" || e.share === "egnyte";
       li.children[0].textContent = e.name;
+      if (e.tocMatch) {
+        li.children[0].appendChild(document.createTextNode(" "));
+        var hint = document.createElement("span"); hint.className = "toc-hint"; hint.textContent = t("tocHint");
+        li.children[0].appendChild(hint);
+      }
       li.children[1].textContent = eg ? (LK.egnyteWinPath(e.path) || e.path) : e.share + "/" + e.path;
       li.children[2].textContent = (e.lastModified ? fmtDate(e.lastModified) + " · " : "") + (e.size ? fmtSize(e.size) : "") + [e.family, e.submodel, e.dossier].filter(Boolean).map(function (x) { return " · " + x; }).join("");
       var a = li.children[3];

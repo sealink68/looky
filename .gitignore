@@ -1,0 +1,5 @@
+tools/pdftotext/*.exe
+tools/pdftotext/*.dll
+tools/pdftotext/*.zip
+tools/__pycache__/
+**/__pycache__/

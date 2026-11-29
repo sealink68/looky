@@ -268,20 +268,41 @@
     return n.split(/[\s,;]+/).filter(Boolean).map(function (x) { return x.charAt(0) === "." ? x : "." + x; });
   };
 
-  /* one free-text query: every word (glossary-aware) must match family, sub-model, dossier or path.
-     Also accepts the older {family, submodel, dossier, customer} fields by joining them.
-     exts null = every extension. Matching ignores case, spaces, dashes and underscores. */
-  function textHit(e, variant) {
+  /* one free-text query: every word (glossary-aware) must match the name/path fields or, failing that, TOC keywords.
+     TOC-only hits sort after filename hits. exts null = every extension. */
+  function nameHit(e, variant) {
     if (!variant) return false;
     if (e.family && (hasPhrase(e.family, variant) || key(e.family) === key(variant))) return true;
     if (e.submodel && (hasPhrase(e.submodel, variant) || key(e.submodel) === key(variant))) return true;
     if (e.dossier && LK.norm(e.dossier).indexOf(LK.norm(variant).replace(/\s+/g, "")) >= 0) return true;
     var blob = (e.path || "") + " " + (e.name || "");
     if (hasPhrase(blob, variant)) return true;
-    /* longer words may sit inside a token ("deur" in "schuifdeur"); short codes stay whole-word ("ts" ≠ FTS) */
     var v = LK.norm(variant).replace(/[\s_\-]+/g, ""), hay = LK.norm(blob).replace(/[\s_\-]+/g, "");
     return v.length >= 4 && hay.indexOf(v) >= 0;
   }
+  function tocHit(e, variant) {
+    if (!e.toc || !variant) return false;
+    if (hasPhrase(e.toc, variant)) return true;
+    var v = LK.norm(variant).replace(/[\s_\-]+/g, ""), hay = LK.norm(e.toc).replace(/[\s_\-]+/g, "");
+    return v.length >= 4 && hay.indexOf(v) >= 0;
+  }
+  /* Keep toc from a previous index when the file is unchanged. A names-only rescan (size and time both 0) keeps it too. */
+  LK.carryToc = function (entries, previous) {
+    var map = {}, i, e, old;
+    previous = previous || [];
+    for (i = 0; i < previous.length; i++) {
+      e = previous[i];
+      if (e && e.path && e.toc) map[(e.share || "") + "\0" + e.path] = e;
+    }
+    entries = entries || [];
+    for (i = 0; i < entries.length; i++) {
+      e = entries[i];
+      old = map[(e.share || "") + "\0" + e.path];
+      if (!old) continue;
+      if ((!e.size && !e.lastModified) || (e.size === old.size && e.lastModified === old.lastModified)) e.toc = old.toc;
+    }
+    return entries;
+  };
   LK.search = function (indexes, q) {
     var text = q.text != null ? q.text : [q.family, q.submodel, q.dossier, q.customer].filter(Boolean).join(" ");
     var groups = LK.terms(text), exts = q.exts != null ? q.exts : LK.typeExts(q.type || ""), out = [];
@@ -290,11 +311,22 @@
         if (exts && exts.indexOf((e.ext || LK.ext(e.name)).toLowerCase()) < 0) return;
         var es = e.source === "egnyte" ? "egnyte" : "techtip";
         if (q.source && q.source !== "all" && es !== q.source) return;
-        for (var i = 0; i < groups.length; i++) if (!groups[i].some(function (v) { return textHit(e, v); })) return;
-        out.push(Object.assign({ share: ix.share }, e));
+        var viaToc = false, i, g;
+        for (i = 0; i < groups.length; i++) {
+          g = groups[i];
+          var inName = g.some(function (v) { return nameHit(e, v); });
+          if (inName) continue;
+          if (!g.some(function (v) { return tocHit(e, v); })) return;
+          viaToc = true;
+        }
+        out.push(Object.assign({ share: ix.share, tocMatch: viaToc }, e));
       });
     });
-    out.sort(function (a, b) { return b.lastModified - a.lastModified; });
+    out.sort(function (a, b) {
+      var ta = a.tocMatch ? 1 : 0, tb = b.tocMatch ? 1 : 0;
+      if (ta !== tb) return ta - tb;
+      return (b.lastModified || 0) - (a.lastModified || 0);
+    });
     return out;
   };
 })(window.LK);
