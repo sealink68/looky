@@ -147,6 +147,9 @@ VP = {"pc": dict(viewport={"width": 1366, "height": 800}),
                    user_agent="Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")}
 NOFS = "delete window.showDirectoryPicker; window.open=function(){};"
 def names(pg): return pg.eval_on_selector_all("#res .rn", "e=>e.map(x=>x.textContent)")
+def show_admin(pg):
+    if pg.get_attribute("#btnAdmin", "aria-pressed") != "true":
+        pg.click("#btnAdmin")
 def set_exts(pg, ft):
     if ft in ("Alle", "Tous", "all", "", None): pg.click("#extAll"); return
     if ft in ("Parameter/Firmware", "param"):
@@ -181,18 +184,19 @@ with sync_playwright() as p:
     pg.add_init_script("if(!sessionStorage.getItem('mocktree'))sessionStorage.setItem('mocktree',%s);" % json.dumps(json.dumps(TREE)))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
-    ok("pc: default NL, update button visible", pg.is_visible("#btnUpdate") and "Index bijwerken" in pg.inner_text("#btnUpdate"))
+    ok("pc: Index bijwerken hidden until Beheer", not pg.is_visible("#btnUpdate") and pg.inner_text("#btnAdmin") == "Beheer" and pg.get_attribute("#btnAdmin", "aria-pressed") == "false" and "blijft beschikbaar" in pg.inner_text("#msg"))
     ok("pc: 'no index' hint", pg.is_visible("#idxNone"))
-    pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
+    show_admin(pg); ok("pc: Beheer shows Index bijwerken", pg.is_visible("#btnUpdate") and "Index bijwerken" in pg.inner_text("#btnUpdate") and pg.get_attribute("#btnAdmin", "aria-pressed") == "true")
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
     ok("pc: picker used + index written", "picker" in pg.evaluate("__log") and "write looky-index.json" in pg.evaluate("__log"))
     ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
     written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
-    ok("pc: combined index version, both shares, per-entry share", written["version"] == 7 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 8 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
     ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
     ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
     ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    ok("pc: version shown", pg.inner_text("#appVer") == "v7")
+    ok("pc: version shown", pg.inner_text("#appVer") == "v8")
     e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
     e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
@@ -284,11 +288,12 @@ with sync_playwright() as p:
     ok("lang: FR remembered after reload", pg.evaluate("document.documentElement.lang") == "fr" and "modèle" in pg.get_attribute("#q", "placeholder"))
     ok("pc: index cached in IndexedDB after reload", "ESC_Share : 13 fichiers" in pg.inner_text("#idxList"))
     ok("pc: permission prompt -> one-click renew button", "Autoriser l'accès : ESC_Share" in pg.inner_text("#idxList"))
+    ok("auto: missing permission shows one grant button and does not ask yet", pg.is_visible("#btnGrant") and pg.inner_text("#btnGrant") == "Accès requis" and "request" not in pg.evaluate("__log") and pg.is_visible("#btnUpdate"))
     pg.evaluate("__root.c.ESC_Share.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.ESC_Share.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
     pg.locator(".idx[data-share=ESC_Share] .upd").click(); pg.wait_for_timeout(500)
     ok("pc: renew asks permission + rescans", "request" in pg.evaluate("__log") and "ESC_Share : 14 fichiers" in pg.inner_text("#idxList"))
     pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "directement" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody") and "trouvé dans le sommaire" in pg.inner_text("#helpBody"))
-    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "rechtstreeks" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody")); pg.click("#helpClose")
+    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "rechtstreeks" in pg.inner_text("#helpBody") and "Beheer" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody")); pg.click("#helpClose")
     pg.screenshot(path="/workspace/looky_pc.png", full_page=True); ctx.close()
     tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); bad = os.path.join(tmp, "bad.json")
     json.dump(written, open(f1, "w")); open(bad, "w").write("{\"x\":1}")
@@ -365,7 +370,7 @@ with sync_playwright() as p:
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     ok("egnyte: pick button", pg.is_visible("#btnEgnyte") and pg.inner_text("#btnEgnyte") == "Egnyte Handleidingen")
-    pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
     gf = pg.evaluate("__gf")
     pg.click("#btnEgnyte"); pg.wait_for_timeout(400)
     ok("egnyte: wrong folder warns, no scan", "AA- HANDLEIDINGEN - MANUELS" in pg.inner_text("#egnyteMsg") and "Wrong Folder" in pg.inner_text("#egnyteMsg") and pg.evaluate("__gf") == gf and "egnyte:" not in pg.inner_text("#idxList").lower())
@@ -397,7 +402,7 @@ with sync_playwright() as p:
     ok("egnyte: filter Egnyte", set(names(pg)) == {PDF, "lijst.pdf"})
     pg.click("#srcAll"); pg.wait_for_timeout(200)
     ok("egnyte: filter all", PDF in names(pg) and "Schuifdeur handleiding Janssens.PDF" in names(pg))
-    pg.click("#btnUpdate"); pg.wait_for_function("document.getElementById('msg').textContent.indexOf('18 bestanden')>=0")
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_function("document.getElementById('msg').textContent.indexOf('18 bestanden')>=0")
     again = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     ok("egnyte: TechTip rescan keeps Egnyte entries", any(e.get("path") == REL and e.get("source") == "egnyte" for e in again["entries"]) and sum(1 for e in again["entries"] if e.get("share") == "ESC_Share") == 13)
     compat = pg.evaluate("""() => {
@@ -462,22 +467,48 @@ with sync_playwright() as p:
       no: LK.indexDirParts("Bureaublad")
     })""")
     ok("index path: leaf name picks the depth", parts["lib"] == ["General", "Upload"] and parts["docs"] == ["General", "Upload"] and parts["gen"] == ["Upload"] and parts["up"] == [] and parts["no"] is None)
-    pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
     ok("index path: library writes General/Upload", pg.evaluate("!!__root.c.General.c.Upload.c['looky-index.json'] && !__root.c.General.c.General"))
     pg.evaluate("sessionStorage.setItem('pickAs','General')")
-    pg.click("#btnUpdate"); pg.wait_for_timeout(400)
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_timeout(400)
     ok("index path: General appends only Upload", pg.evaluate("!!__root.c.General.c.Upload.c['looky-index.json'] && !__root.c.General.c.General"))
     pg.evaluate("sessionStorage.setItem('pickAs','Upload')")
-    pg.click("#btnUpdate"); pg.wait_for_timeout(400)
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_timeout(400)
     ok("index path: Upload writes the file itself", pg.evaluate("!!__root.c.General.c.Upload.c['looky-index.json'] && !__root.c.General.c.Upload.c.General"))
     pg.evaluate("__root.name='TechTip - Documents'; sessionStorage.removeItem('pickAs')")
-    pg.click("#btnUpdate"); pg.wait_for_timeout(400)
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_timeout(400)
     ok("index path: TechTip - Documents is the library", pg.evaluate("__root.name==='TechTip - Documents' && !!__root.c.General.c.Upload.c['looky-index.json'] && !__root.c['General'] === false && !__root.c.General.c.General"))
     pg.evaluate("sessionStorage.setItem('pickAs','random')")
-    pg.click("#btnUpdate"); pg.wait_for_timeout(300)
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_timeout(300)
     ok("index path: unknown folder creates nothing", "TechTip - Documenten" in pg.inner_text("#msg") and "niet gebruikt" in pg.inner_text("#msg") and pg.evaluate("!!__rand && Object.keys(__rand.c).length===0"))
-    pg.click("#lang button[data-l=fr]"); pg.click("#btnUpdate"); pg.wait_for_timeout(300)
+    pg.click("#lang button[data-l=fr]"); show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_timeout(300)
     ok("index path: unknown folder message FR", "TechTip - Documenten" in pg.inner_text("#msg") and "n'est pas utilisé" in pg.inner_text("#msg") and pg.evaluate("Object.keys(__rand.c).length===0"))
+    ctx.close()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    pg.add_init_script("sessionStorage.setItem('mocktree', %s);" % json.dumps(json.dumps(TREE)))
+    pg.add_init_script(path=MOCK)
+    pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_selector(".idx")
+    pg.evaluate("""() => {
+      var f = __root.c.General.c.Upload.c['looky-index.json'];
+      var o = JSON.parse(f.data);
+      o.entries.push({share:'ESC_Share', source:'techtip', path:'auto-marker.txt', name:'auto-marker.txt', ext:'.txt', size:3, lastModified:Date.now()});
+      f.data = JSON.stringify(o);
+      sessionStorage.setItem('savedIndex', f.data);
+    }""")
+    pg.reload(); pg.wait_for_selector("body[data-ready='1']")
+    setq(pg, q="auto-marker")
+    ok("auto: opening reads looky-index.json from the stored folder", names(pg) == ["auto-marker.txt"] and "gelezen uit de map" in pg.inner_text("#msg"))
+    pg.evaluate("sessionStorage.setItem('perm','prompt')");     pg.reload(); pg.wait_for_selector("body[data-ready='1']")
+    setq(pg, q="auto-marker")
+    ok("auto: prompt waits for the grant button", pg.is_visible("#btnGrant") and "request" not in pg.evaluate("__log") and names(pg) == ["auto-marker.txt"])
+    pg.click("#btnGrant"); pg.wait_for_timeout(400)
+    setq(pg, q="auto-marker")
+    ok("auto: grant button then loads the file", "request" in pg.evaluate("__log") and names(pg) == ["auto-marker.txt"] and not pg.is_visible("#btnGrant"))
+    pg.evaluate("sessionStorage.removeItem('savedIndex'); sessionStorage.setItem('perm','granted'); delete __root.c.General.c.Upload.c['looky-index.json']")
+    pg.reload(); pg.wait_for_selector("body[data-ready='1']")
+    setq(pg, q="auto-marker")
+    ok("auto: missing file keeps the cached index", names(pg) == ["auto-marker.txt"] and "niet gevonden" in pg.inner_text("#msg") and "blijft beschikbaar" in pg.inner_text("#msg"))
     ctx.close()
     b.close()
 fail = [n for n, c in res if not c]

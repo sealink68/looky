@@ -29,7 +29,15 @@
     t("helpTxt").forEach(function (l) { var e = document.createElement(l.indexOf("## ") === 0 ? "h3" : "p"); e.textContent = l.replace(/^## /, ""); h.appendChild(e); });
     renderTech();
     setSrc(srcFilter);
+    applyAdmin();
     renderIdx(); if ($("res").dataset.done) run();
+  }
+  function adminOn() { return LK.pref("admin") === "1"; }
+  function applyAdmin() {
+    var on = adminOn();
+    var b = $("btnAdmin");
+    if (b) b.setAttribute("aria-pressed", String(on));
+    if ($("btnUpdate")) $("btnUpdate").hidden = !FS || !on;
   }
   function setSrc(v) {
     srcFilter = v || "all";
@@ -198,6 +206,26 @@
       egnyteBusy = false;
       if ($("btnEgnyte")) $("btnEgnyte").disabled = false;
       if ($("btnEgnyteCancel")) $("btnEgnyteCancel").hidden = true;
+    }
+  }
+  /* On open: read looky-index.json from the stored folder. queryPermission only; a gesture is a separate button. */
+  async function autoLoad() {
+    if (!FS || !LIB) { msg(t("autoNoFolder"), false); return; }
+    var granted = false;
+    try { granted = await permOk(LIB, false, "read"); } catch (e) { granted = false; }
+    if (!granted) {
+      if ($("btnGrant")) $("btnGrant").hidden = false;
+      msg(t("autoNeed"), false);
+      return;
+    }
+    if ($("btnGrant")) $("btnGrant").hidden = true;
+    try {
+      var o = await LK.readIndex(LIB);
+      if (!LK.validIndex(o)) throw new Error("bad");
+      await storeAll(o);
+      msg(t("autoLoaded", { n: o.entries.length }), false);
+    } catch (e) {
+      msg(t("autoKeep"), false);
     }
   }
   function loadFiles(files) {
@@ -389,8 +417,14 @@
   /* ---------- init ---------- */
   async function init() {
     document.querySelectorAll("#lang button").forEach(function (b) { b.addEventListener("click", function () { lang = b.dataset.l; LK.pref("lang", lang); applyLang(); }); });
-    $("btnUpdate").hidden = !FS;
+    $("btnAdmin").addEventListener("click", function () { LK.pref("admin", adminOn() ? "0" : "1"); applyAdmin(); });
     $("btnUpdate").addEventListener("click", function () { build(null); });
+    $("btnGrant").addEventListener("click", async function () {
+      if (!LIB) return;
+      try { if (!(await permOk(LIB, true, "read"))) { msg(t("autoNeed"), false); return; } }
+      catch (e) { msg(t("autoNeed"), false); return; }
+      await autoLoad();
+    });
     $("btnEgnyte").hidden = !FS;
     $("btnEgnyteCancel").hidden = true;
     $("btnEgnyte").addEventListener("click", function () { scanEgnyte(null); });
@@ -421,7 +455,9 @@
     try { var eh = await LK.hGet(C.EGNYTE.KEY); if (eh) HANDLES[C.EGNYTE.KEY] = eh; } catch (e3) {}
     for (var s of C.SHARES.concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h && h !== LIB) HANDLES[s] = h; } catch (e2) {} }
     if ($("appVer")) $("appVer").textContent = "v" + C.VERSION;
-    applyLang(); run();
+    applyLang();
+    try { await autoLoad(); } catch (e) { msg(t("autoKeep"), false); }
+    run();
     document.body.dataset.ready = "1";
     if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
   }

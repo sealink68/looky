@@ -246,7 +246,16 @@
     if (n === "upload") return [];
     return null;
   };
-  /* Writes looky-index.json under the picked folder. Library -> General/Upload, General -> Upload, Upload -> the file itself. */
+  /* Reads looky-index.json from the picked folder. Does not create folders. Same depth rules as writeIndex. */
+  LK.readIndex = async function (root) {
+    var parts = LK.indexDirParts(root && root.name);
+    if (!parts) { var err = new Error("bad-root"); err.name = "BadRootError"; throw err; }
+    var dir = root, i, fh, file;
+    for (i = 0; i < parts.length; i++) dir = await dir.getDirectoryHandle(parts[i]);
+    fh = await dir.getFileHandle(C.INDEX);
+    file = await fh.getFile();
+    return JSON.parse(await file.text());
+  };
   LK.writeIndex = async function (root, idx) {
     var parts = LK.indexDirParts(root && root.name);
     if (!parts) { var err = new Error("bad-root"); err.name = "BadRootError"; throw err; }

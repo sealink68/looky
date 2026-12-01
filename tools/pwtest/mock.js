@@ -28,7 +28,7 @@
     if (this.err) return Promise.reject(Object.assign(new Error("A requested file or directory could not be found at the time an operation was processed."), { name: this.err }));
     return Promise.resolve(new File([this.data], this.name, { lastModified: this.mt }));
   };
-  Fil.prototype.createWritable = function () { var s = this; return Promise.resolve({ write: function (d) { s.data = d; s.mt = Date.now(); window.__log.push("write " + s.name); return Promise.resolve(); }, close: function () { return Promise.resolve(); } }); };
+  Fil.prototype.createWritable = function () { var s = this; return Promise.resolve({ write: function (d) { s.data = typeof d === "string" ? d : String(d == null ? "" : d); s.mt = Date.now(); if (s.name === "looky-index.json") sessionStorage.setItem("savedIndex", s.data); window.__log.push("write " + s.name); return Promise.resolve(); }, close: function () { return Promise.resolve(); } }); };
   function build(name, spec) {
     var d = new Dir(name);
     if (spec && typeof spec.__throw === "string") { d.err = spec.__throw; return d; }
@@ -41,6 +41,8 @@
   }
   var tree = JSON.parse(sessionStorage.getItem("mocktree") || "{}"), rn = Object.keys(tree)[0] || "ESC_Share";
   var root = window.__root = build(rn, tree[rn] || {});
+  var savedIndex = sessionStorage.getItem("savedIndex");
+  if (savedIndex && root.c.General && root.c.General.c.Upload) root.c.General.c.Upload.c["looky-index.json"] = new Fil("looky-index.json", savedIndex, Date.now());
   function picked() { try { var v = JSON.parse(sessionStorage.getItem("picked") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   window.showDirectoryPicker = function (opts) {
     window.__log.push("picker");
