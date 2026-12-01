@@ -42,7 +42,7 @@
   }
   function setSrc(v) {
     srcFilter = v || "all";
-    [["srcAll", "all"], ["srcTech", "techtip"], ["srcEgnyte", "egnyte"]].forEach(function (p) {
+    [["srcAll", "all"], ["srcTech", "techtip"], ["srcEgnyte", "egnyte"], ["srcParam", "param"]].forEach(function (p) {
       var b = $(p[0]); if (b) b.setAttribute("aria-pressed", String(srcFilter === p[1]));
     });
   }
@@ -101,7 +101,7 @@
       var lab = document.createElement("label"), cb = document.createElement("input"), sp = document.createElement("span");
       cb.type = "checkbox"; cb.checked = LK.pref("off." + s) !== "1"; cb.title = t("idxUse");
       cb.addEventListener("change", (function (s, cb) { return function () { LK.pref("off." + s, cb.checked ? "0" : "1"); run(); }; })(s, cb));
-      sp.textContent = t("idxInfo", { s: s, n: ix.count != null ? ix.count : ix.entries.length, d: fmtDate(ix.generated) });
+      sp.textContent = t("idxInfo", { s: s === "param" ? t("srcParam") : s, n: ix.count != null ? ix.count : ix.entries.length, d: fmtDate(ix.generated) });
       if (Date.now() - new Date(ix.generated) > 30 * 864e5) { sp.textContent += " – " + t("idxOld"); sp.className = "old"; }
       lab.appendChild(cb); lab.appendChild(sp); row.appendChild(lab);
       var egnyteRow = s === "egnyte";
@@ -149,9 +149,9 @@
       LIB = root; await LK.hSet(C.LIB, root);
       msg(t("idxBusy", { n: 0 }));
       var ix = await LK.scanLibrary(root, function (n) { msg(t("idxBusy", { n: n })); });
-      for (var i = 0; i < ix.shares.length; i++) {
-        var name = ix.shares[i];
-        try { HANDLES[name] = await root.getDirectoryHandle(name); await LK.hSet(name, HANDLES[name]); } catch (e) {}
+      var roots = ix.roots || {}, rname;
+      for (rname in roots) {
+        try { HANDLES[rname] = roots[rname]; await LK.hSet(rname, roots[rname]); } catch (e) {}
       }
       var prev = [];
       Object.keys(IX).forEach(function (s) { (IX[s].entries || []).forEach(function (e) { prev.push(e); }); });
@@ -161,7 +161,9 @@
       lastTechSkip = ix.skipped || 0;
       var packed = LK.combineIndex(ix, egEntries, lastEgSkip);
       var sum = { f: C.INDEX, n: packed.count, k: packed.skipped || 0 };
-      try { await LK.writeIndex(root, packed); msg(t("idxDone", sum)); }
+      var done = t("idxDone", sum);
+      if (ix.missing && ix.missing.length) done += " " + t("idxSkipFolder", { s: ix.missing.join(", ") });
+      try { await LK.writeIndex(root, packed); msg(done); }
       catch (e) { msg(t("idxWriteErr", { e: e.message || e }) + " " + t("idxSum", sum), true); }
       await storeAll(packed);
     } catch (e) { if (e && e.name === "AbortError") return; msg(t("idxErr", { e: (e && e.message) || e }), true); }
@@ -433,6 +435,7 @@
     $("srcAll").addEventListener("click", function () { setSrc("all"); run(); });
     $("srcTech").addEventListener("click", function () { setSrc("techtip"); run(); });
     $("srcEgnyte").addEventListener("click", function () { setSrc("egnyte"); run(); });
+    $("srcParam").addEventListener("click", function () { setSrc("param"); run(); });
     $("btnLoad").addEventListener("click", function () { $("file").click(); });
     $("file").addEventListener("change", function () { loadFiles(this.files); this.value = ""; });
     $("btnHelp").addEventListener("click", function () { $("help").hidden = false; });
@@ -454,7 +457,7 @@
     } catch (e) {}
     try { LIB = await LK.hGet(C.LIB); } catch (e) {}
     try { var eh = await LK.hGet(C.EGNYTE.KEY); if (eh) HANDLES[C.EGNYTE.KEY] = eh; } catch (e3) {}
-    for (var s of C.SHARES.concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h && h !== LIB) HANDLES[s] = h; } catch (e2) {} }
+    for (var s of LK.shareNames().concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h && h !== LIB) HANDLES[s] = h; } catch (e2) {} }
     if ($("appVer")) $("appVer").textContent = "v" + C.VERSION;
     applyLang();
     try { await autoLoad(); } catch (e) { msg(t("autoKeep"), false); }

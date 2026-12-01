@@ -74,6 +74,8 @@
       }
       return Promise.resolve(window.__egnyte);
     }
+    if (s === "param" && root.c.General && root.c.General.c.Upload && root.c.General.c.Upload.c.projecten && root.c.General.c.Upload.c.projecten.c.param)
+      return Promise.resolve(root.c.General.c.Upload.c.projecten.c.param);
     if (root.c[s] && root.c[s].kind === "directory") return Promise.resolve(root.c[s]);
     return Promise.resolve(root);
   };

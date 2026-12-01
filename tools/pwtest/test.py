@@ -191,11 +191,11 @@ with sync_playwright() as p:
     ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
     written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
-    ok("pc: combined index version, both shares, per-entry share", written["version"] == 9 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 10 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
     ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
     ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
-    ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    ok("pc: version shown", pg.inner_text("#appVer") == "v9")
+    ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "Map param niet gevonden, overgeslagen." in pg.inner_text("#msg") and pg.evaluate("!__root.c.General.c.Upload.c.projecten") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
+    ok("pc: version shown", pg.inner_text("#appVer") == "v10")
     e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
     e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
@@ -295,8 +295,8 @@ with sync_playwright() as p:
     pg.evaluate("__root.c.ESC_Share.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.ESC_Share.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
     pg.locator(".idx[data-share=ESC_Share] .upd").click(); pg.wait_for_timeout(500)
     ok("pc: renew asks permission + rescans", "request" in pg.evaluate("__log") and "ESC_Share : 14 fichiers" in pg.inner_text("#idxList"))
-    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "directement" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody") and "trouvé dans le sommaire" in pg.inner_text("#helpBody"))
-    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "rechtstreeks" in pg.inner_text("#helpBody") and "Beheer" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody")); pg.click("#helpClose")
+    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "directement" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody") and "Paramtool" in pg.inner_text("#helpBody") and "trouvé dans le sommaire" in pg.inner_text("#helpBody"))
+    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "rechtstreeks" in pg.inner_text("#helpBody") and "Beheer" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "Paramtool" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody")); pg.click("#helpClose")
     pg.screenshot(path="/workspace/looky_pc.png", full_page=True); ctx.close()
     tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); bad = os.path.join(tmp, "bad.json")
     json.dump(written, open(f1, "w")); open(bad, "w").write("{\"x\":1}")
@@ -520,6 +520,30 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector("body[data-ready='1']")
     setq(pg, q="auto-marker")
     ok("auto: missing file keeps the cached index", names(pg) == ["auto-marker.txt"] and "niet gevonden" in pg.inner_text("#msg") and "blijft beschikbaar" in pg.inner_text("#msg"))
+    ctx.close()
+    PT = json.loads(json.dumps(TREE))
+    PT["TechTip - Documenten"]["General"]["Upload"]["projecten"] = {"param": {
+        "Kentaur_FTS-E01_D555_2026-04-01_0900.xml": [20, 30],
+        "Schuifdeur handleiding_ES 200_D9_info.pdf": [100, 40],
+        "Kentaur_FTS-E01_D555_esc_info.json": [8, 20],
+        "~$lock.docx": [1, 1],
+        "looky-index.json": [10, 1]}}
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    pg.add_init_script("sessionStorage.setItem('mocktree', %s);" % json.dumps(json.dumps(PT)))
+    pg.add_init_script(path=MOCK)
+    pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
+    show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_selector(".idx[data-share=param]")
+    packed = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
+    param_entries = [e for e in packed["entries"] if e.get("share") == "param"]
+    ok("param: indexed beside ESC/ESA, index file and junk excluded", packed["count"] == 19 and set(packed["shares"]) == {"ESC_Share", "ESA_Share", "param"} and {e["name"] for e in param_entries} == {"Kentaur_FTS-E01_D555_2026-04-01_0900.xml", "Schuifdeur handleiding_ES 200_D9_info.pdf", "Kentaur_FTS-E01_D555_esc_info.json"} and all(e.get("source") == "param" for e in param_entries) and "niet gevonden" not in pg.inner_text("#msg") and "Param:" in pg.inner_text("#idxList"))
+    setq(pg, q="")
+    pg.click("#srcParam"); pg.wait_for_timeout(200)
+    row = pg.locator("#res li.r").filter(has_text="Schuifdeur handleiding_ES 200_D9_info.pdf")
+    ok("param: filter, copy path and SharePoint link", set(names(pg)) == {"Kentaur_FTS-E01_D555_2026-04-01_0900.xml", "Schuifdeur handleiding_ES 200_D9_info.pdf", "Kentaur_FTS-E01_D555_esc_info.json"} and row.locator("a.sp").get_attribute("href") == "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/projecten/param/Schuifdeur%20handleiding_ES%20200_D9_info.pdf" and row.locator("a.sp").inner_text() == "Openen in SharePoint")
+    row.locator(".cp").click()
+    ok("param: copy path", pg.evaluate("__copied") == "param/Schuifdeur handleiding_ES 200_D9_info.pdf")
+    pg.click("#srcTech"); pg.wait_for_timeout(200)
+    ok("param: TechTip filter hides Paramtool files", "D555" not in "".join(names(pg)) and "Schuifdeur handleiding Janssens.PDF" in names(pg))
     ctx.close()
     b.close()
 fail = [n for n, c in res if not c]

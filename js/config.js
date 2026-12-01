@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 9,
+  VERSION: 10,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -11,7 +11,14 @@ LK.CFG = {
   INDEX_WEB: "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json",
   SUBDIR: "projecten",               // ESC_tool working folder: projecten/<Family>/<Dossier>/
   CONTAINERS: ["projecten", "projects", "projets", "projekte", "dossiers"], // normalised; "projecten-like" folders
-  SHARES: ["ESC_Share", "ESA_Share"],
+  /* Folders to index under the picked TechTip root. A string is one top-level folder.
+     An object may set a nested path (segments) and optional:true to skip a missing folder without failing.
+     source defaults to "techtip"; use another source to give it its own filter. */
+  SHARES: [
+    "ESC_Share",
+    "ESA_Share",
+    { name: "param", path: ["General", "Upload", "projecten", "param"], optional: true, source: "param" }
+  ],
   /* SharePoint TechTip folders. Key = index entry share name, matched case-insensitive and
      tolerant of "-"/" "/"_" (ESC-Share = ESC_Share). Unknown share -> no SharePoint button.
      Local sync (techs sync the library, including General, themselves). The folder is named
@@ -19,7 +26,8 @@ LK.CFG = {
      %USERPROFILE%\dormakaba Group\TechTip - Documenten\General\Upload\looky-index.json */
   SHAREPOINT: {
     "ESC_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESC_Share",
-    "ESA_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share"
+    "ESA_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share",
+    "param": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/projecten/param"
   },
   /* Egnyte manuals. Folder name must match exactly (including spaces).
      WEB is verified (folder view, Joachim 29/11): index.do#storage/files/1/<path>?p=
@@ -97,7 +105,8 @@ LK.T = {
     egnyteNoLib: "Egnyte: {n} bestanden in Looky. Koppel TechTip om looky-index.json mee te schrijven.",
     egnyteCancelled: "Egnyte-scan geannuleerd. TechTip-resultaten blijven beschikbaar.",
     egnyteBad: "De gekozen map heet ‘{got}’. Kies exact ‘{expect}’.",
-    srcAll: "Alles", srcTech: "TechTip", srcEgnyte: "Egnyte",
+    srcAll: "Alles", srcTech: "TechTip", srcEgnyte: "Egnyte", srcParam: "Param",
+    idxSkipFolder: "Map {s} niet gevonden, overgeslagen.",
     q: "Zoeken", phQ: "familie, model, dossier, klant…", ftype: "Bestandstype",
     tAll: "Alle", tParam: "Parameter/Firmware", tOffice: "Office",
     search: "Zoeken", clear: "Wissen", results: "{n} resultaten", resultsMax: "{n} resultaten (eerste {m} getoond)", noRes: "Geen resultaten.",
@@ -122,6 +131,7 @@ LK.T = {
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
       "• ‘Openen in SharePoint’ (alle toestellen) opent het bestand in de browser; dit vraagt internet en toegang tot TechTip.",
       "• Egnyte Handleidingen: kies één keer de map ‘AA- HANDLEIDINGEN - MANUELS’. Alleen namen worden geïndexeerd (geen bestandsinhoud). ‘Map openen in Egnyte’ opent de map van het bestand in de browser (login nodig). ‘Pad kopiëren’ zet het exacte Z:-pad op het klembord.",
+      "• Paramtool: ‘Index bijwerken’ neemt ook General\\Upload\\projecten\\param mee (bron Param: Familie_Submodel_Dossier_datum). Ontbreekt die map, dan gaat het scannen gewoon verder.",
       "• Inhoudstafel bijwerken: op de PC tools\\scan.ps1 draaien (PowerShell). De eerste keer is traag; daarna alleen gewijzigde PDF’s. Laad daarna de index opnieuw.",
       "• Tech-gegevens onderaan deze help komen van het TechTip-setupscript. ‘Wissen’ verwijdert ze alleen uit deze browser. Het pad is de verwachte TechTip-map; Looky heeft het niet nodig om te werken.",
       "## iPhone / iPad",
@@ -157,7 +167,8 @@ LK.T = {
     egnyteNoLib: "Egnyte : {n} fichiers dans Looky. Reliez TechTip pour écrire looky-index.json.",
     egnyteCancelled: "Analyse Egnyte annulée. Les résultats TechTip restent disponibles.",
     egnyteBad: "Le dossier choisi s'appelle « {got} ». Choisissez exactement « {expect} ».",
-    srcAll: "Tout", srcTech: "TechTip", srcEgnyte: "Egnyte",
+    srcAll: "Tout", srcTech: "TechTip", srcEgnyte: "Egnyte", srcParam: "Param",
+    idxSkipFolder: "Dossier {s} introuvable, ignoré.",
     q: "Rechercher", phQ: "famille, modèle, dossier, client…", ftype: "Type de fichier",
     tAll: "Tous", tParam: "Paramètre/Firmware", tOffice: "Office",
     search: "Rechercher", clear: "Réinitialiser", results: "{n} résultats", resultsMax: "{n} résultats ({m} premiers affichés)", noRes: "Aucun résultat.",
@@ -182,6 +193,7 @@ LK.T = {
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
       "• « Ouvrir dans SharePoint » (tous les appareils) ouvre le fichier dans le navigateur ; il faut internet et l'accès à TechTip.",
       "• Manuels Egnyte : choisissez une fois le dossier « AA- HANDLEIDINGEN - MANUELS ». Seuls les noms sont indexés (pas le contenu). « Ouvrir le dossier dans Egnyte » ouvre le dossier du fichier dans le navigateur (connexion requise). « Copier le chemin » met le chemin Z: exact dans le presse-papiers.",
+      "• Paramtool : « Mettre à jour l'index » inclut aussi General\\Upload\\projecten\\param (source Param). Si ce dossier manque, l'analyse continue.",
       "• Mettre à jour le sommaire : sur PC, lancer tools\\scan.ps1 (PowerShell). La première fois est lente ; ensuite seulement les PDF modifiés. Rechargez ensuite l’index.",
       "• Les données technicien en bas de cette aide viennent du script de configuration TechTip. « Effacer » ne les retire que de ce navigateur. Le chemin est le dossier TechTip attendu ; Looky n'en a pas besoin pour fonctionner.",
       "## iPhone / iPad",

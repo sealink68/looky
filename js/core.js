@@ -162,7 +162,7 @@
           if (!ent || skipName(ent.name)) { skipped++; continue; }
           var p = pre ? pre + "/" + ent.name : ent.name;
           if (ent.kind === "directory") { await walk(ent, p); continue; }
-          if (!pre && ent.name === C.INDEX) continue;
+          if (ent.name === C.INDEX) continue;
           var size = 0, lm = 0;
           if (!opt.namesOnly) {
             var f = null;
@@ -185,20 +185,40 @@
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
     return { app: "looky", version: C.VERSION, share: share, source: source, generated: new Date().toISOString(), count: entries.length, skipped: skipped, cancelled: cancelled, entries: entries };
   };
-  /* TechTip library root -> one index covering ESC_Share and ESA_Share. Nothing is written inside those shares. */
+  /* Normalise SHARES entries: "ESC_Share" or {name, path, optional, source}. */
+  LK.shareSpecs = function () {
+    return (C.SHARES || []).map(function (s) {
+      if (typeof s === "string") return { name: s, path: [s], optional: false, source: "techtip" };
+      var path = (s.path && s.path.length) ? s.path.slice() : [s.name || s.id];
+      var name = s.name || s.id || path[path.length - 1];
+      return { name: name, path: path, optional: !!s.optional, source: s.source || "techtip" };
+    });
+  };
+  LK.shareNames = function () { return LK.shareSpecs().map(function (s) { return s.name; }); };
+  /* TechTip library root -> one index. Nested shares are read-only; a missing optional folder is listed, not created. */
   LK.scanLibrary = async function (root, progress) {
-    var entries = [], skipped = 0, shares = [], i, name, dir, part;
-    for (i = 0; i < C.SHARES.length; i++) {
-      name = C.SHARES[i];
-      try { dir = await root.getDirectoryHandle(name); }
-      catch (e) { if (skipErr(e)) { skipped++; continue; } throw e; }
-      part = await LK.scan(dir, progress, name);
+    var entries = [], skipped = 0, shares = [], missing = [], roots = {}, i, spec, dir, part;
+    var specs = LK.shareSpecs();
+    async function at(parts) {
+      var d = root, j;
+      for (j = 0; j < parts.length; j++) d = await d.getDirectoryHandle(parts[j]);
+      return d;
+    }
+    for (i = 0; i < specs.length; i++) {
+      spec = specs[i];
+      try { dir = await at(spec.path); }
+      catch (e) {
+        if (skipErr(e)) { if (spec.optional) missing.push(spec.name); else skipped++; continue; }
+        throw e;
+      }
+      part = await LK.scan(dir, progress, spec.name, { source: spec.source });
       entries = entries.concat(part.entries);
       skipped += part.skipped || 0;
-      shares.push(name);
+      shares.push(spec.name);
+      roots[spec.name] = dir;
     }
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
-    return { app: "looky", version: C.VERSION, generated: new Date().toISOString(), count: entries.length, skipped: skipped, shares: shares, entries: entries };
+    return { app: "looky", version: C.VERSION, generated: new Date().toISOString(), count: entries.length, skipped: skipped, shares: shares, missing: missing, roots: roots, entries: entries };
   };
   /* One file for TechTip shares and Egnyte. Entries without source stay TechTip. Egnyte entries keep share "egnyte" so older Looky still accepts the file. */
   LK.combineIndex = function (tech, egnyteEntries, egSkipped) {
@@ -328,7 +348,7 @@
     indexes.forEach(function (ix) {
       ix.entries.forEach(function (e) {
         if (exts && exts.indexOf((e.ext || LK.ext(e.name)).toLowerCase()) < 0) return;
-        var es = e.source === "egnyte" ? "egnyte" : "techtip";
+        var es = e.source === "egnyte" || e.share === "egnyte" ? "egnyte" : (e.source === "param" || e.share === "param" ? "param" : "techtip");
         if (q.source && q.source !== "all" && es !== q.source) return;
         var viaToc = false, i, g;
         for (i = 0; i < groups.length; i++) {
