@@ -52,6 +52,13 @@
       window.__egnyte = build(name, spec);
       return Promise.resolve(window.__egnyte);
     }
+    var want = sessionStorage.getItem("pickAs") || "";
+    if (want === "General" && root.c.General) return Promise.resolve(root.c.General);
+    if (want === "Upload" && root.c.General && root.c.General.c.Upload) return Promise.resolve(root.c.General.c.Upload);
+    if (want === "random") {
+      if (!window.__rand) window.__rand = new Dir("IetsAnders");
+      return Promise.resolve(window.__rand);
+    }
     return Promise.resolve(root);
   };
   window.__hGet = function (s) {

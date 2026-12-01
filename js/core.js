@@ -238,10 +238,20 @@
     if (!relPath) return base;
     return base + "\\" + String(relPath).split("/").join("\\");
   };
-  /* Writes General/Upload/looky-index.json. root is the TechTip library, not a share. */
+  /* Where to write looky-index.json, from the picked folder's leaf name. null = do not create anything. */
+  LK.indexDirParts = function (name) {
+    var n = LK.norm(name || "").replace(/[\s_\-]+/g, " ").trim();
+    if (n === "techtip documenten" || n === "techtip documents") return (C.UPLOAD || ["General", "Upload"]).slice();
+    if (n === "general") return ["Upload"];
+    if (n === "upload") return [];
+    return null;
+  };
+  /* Writes looky-index.json under the picked folder. Library -> General/Upload, General -> Upload, Upload -> the file itself. */
   LK.writeIndex = async function (root, idx) {
+    var parts = LK.indexDirParts(root && root.name);
+    if (!parts) { var err = new Error("bad-root"); err.name = "BadRootError"; throw err; }
     var dir = root, i;
-    for (i = 0; i < C.UPLOAD.length; i++) dir = await dir.getDirectoryHandle(C.UPLOAD[i], { create: true });
+    for (i = 0; i < parts.length; i++) dir = await dir.getDirectoryHandle(parts[i], { create: true });
     var fh = await dir.getFileHandle(C.INDEX, { create: true }), w = await fh.createWritable();
     await w.write(JSON.stringify(idx)); await w.close();
   };

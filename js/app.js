@@ -135,6 +135,7 @@
   async function build(root) {
     try {
       if (!root) { if (!FS) { msg(t("noFs"), true); return; } root = await window.showDirectoryPicker({ id: "looky-techtip", mode: "readwrite" }); }
+      if (LK.indexDirParts(root && root.name) == null) { msg(t("idxBadRoot", { name: (root && root.name) || "" }), true); return; }
       if (!(await permOk(root, true))) { msg(t("idxErr", { e: "permission" }), true); return; }
       LIB = root; await LK.hSet(C.LIB, root);
       msg(t("idxBusy", { n: 0 }));

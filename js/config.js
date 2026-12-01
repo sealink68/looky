@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 6,
+  VERSION: 7,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -82,6 +82,7 @@ LK.T = {
     idxBusy: "Bezig met scannen… {n} bestanden", idxDone: "Index geschreven: General\\Upload\\{f}. {n} bestanden geïndexeerd, {k} overgeslagen.",
     idxSum: "{n} bestanden geïndexeerd, {k} overgeslagen.",
     idxWriteErr: "Index gemaakt maar niet kunnen schrijven: {e}", idxErr: "Fout: {e}", idxBad: "Dit is geen geldig looky-index.json-bestand.",
+    idxBadRoot: "De gekozen map ‘{name}’ wordt niet gebruikt. Kies de bibliotheek ‘TechTip - Documenten’.",
     idxLoaded: "Index geladen: {s} ({n} bestanden, {d}).", idxOld: "Let op: index ouder dan 30 dagen.",
     noFs: "Index bijwerken kan enkel op een PC in Google Chrome of Edge.",
     egnytePick: "Egnyte Handleidingen", egnyteCancel: "Annuleren", egnyteTag: "Egnyte",
@@ -109,7 +110,7 @@ LK.T = {
       "• Resultaten: nieuwste eerst, terwijl je typt.",
       "## Index (PC)",
       "1. Synchroniseer eerst zelf de SharePoint-bibliotheek TechTip, inclusief de map General. Op elke pc heet de lokale map ‘TechTip - Documenten’ (onder dormakaba Group), dezelfde naam ongeacht de taal van Windows.",
-      "2. Klik ‘Index bijwerken’ en kies die hoofdmap. Looky onthoudt ze; na herstart volstaat één klik op ‘Toegang toestaan’.",
+      "2. Klik ‘Index bijwerken’ en kies de map ‘TechTip - Documenten’. Looky schrijft de index dan in General\\Upload. Kies je General, dan komt looky-index.json in Upload. Kies je Upload, dan schrijft Looky het bestand daar rechtstreeks. Een andere map wordt niet gebruikt: kies ‘TechTip - Documenten’.",
       "3. Looky scant ESC_Share en ESA_Share en schrijft één gezamenlijke index naar General\\Upload\\looky-index.json. In ESC_Share en ESA_Share zelf wordt niets geschreven.",
       "• Tijdelijke synchronisatiebestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
@@ -135,6 +136,7 @@ LK.T = {
     idxBusy: "Analyse en cours… {n} fichiers", idxDone: "Index écrit : General\\Upload\\{f}. {n} fichiers indexés, {k} ignorés.",
     idxSum: "{n} fichiers indexés, {k} ignorés.",
     idxWriteErr: "Index créé mais impossible de l'écrire : {e}", idxErr: "Erreur : {e}", idxBad: "Ce n'est pas un fichier looky-index.json valide.",
+    idxBadRoot: "Le dossier choisi « {name} » n'est pas utilisé. Choisissez la bibliothèque « TechTip - Documenten ».",
     idxLoaded: "Index chargé : {s} ({n} fichiers, {d}).", idxOld: "Attention : index de plus de 30 jours.",
     noFs: "La mise à jour de l'index n'est possible que sur PC dans Google Chrome ou Edge.",
     egnytePick: "Manuels Egnyte", egnyteCancel: "Annuler", egnyteTag: "Egnyte",
@@ -162,7 +164,7 @@ LK.T = {
       "• Résultats : les plus récents d'abord, pendant la saisie.",
       "## Index (PC)",
       "1. Synchronisez d'abord vous-même la bibliothèque SharePoint TechTip, y compris le dossier General. Sur chaque PC le dossier local s'appelle « TechTip - Documenten » (sous dormakaba Group) : le même nom, quelle que soit la langue de Windows.",
-      "2. Cliquez « Mettre à jour l'index » et choisissez ce dossier racine. Looky le retient ; après redémarrage, un clic sur « Autoriser l'accès » suffit.",
+      "2. Cliquez « Mettre à jour l'index » et choisissez le dossier « TechTip - Documenten ». Looky écrit alors l'index dans General\\Upload. Si vous choisissez General, looky-index.json va dans Upload. Si vous choisissez Upload, Looky écrit le fichier directement là. Un autre dossier n'est pas utilisé : choisissez « TechTip - Documenten ».",
       "3. Looky analyse ESC_Share et ESA_Share et écrit un seul index commun dans General\\Upload\\looky-index.json. Rien n'est écrit dans ESC_Share ni ESA_Share.",
       "• Les fichiers temporaires de synchronisation (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
