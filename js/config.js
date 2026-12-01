@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 11,
+  VERSION: 12,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -59,6 +59,12 @@ LK.CFG = {
     }
   ],
   MAX_RESULTS: 300,
+  /* Automatic change check. Only the PC where Beheer has "Deze PC is de index-PC" on.
+     REINDEX_MS: how often, and also on window focus. REINDEX_SLOW_MS: a scan at least
+     this long postpones the next check by REINDEX_BACKOFF_MS. */
+  REINDEX_MS: 5 * 60 * 1000,
+  REINDEX_SLOW_MS: 60 * 1000,
+  REINDEX_BACKOFF_MS: 15 * 60 * 1000,
   /* hidden, Office locks, cloud-sync temps, and Windows junk — not real share files */
   SKIP: /^(?:~\$|\.|desktop\.ini$|thumbs\.db$)|(?:\.tmp(?:\.drivedownload|\.driveupload)?$)/i
 };
@@ -110,6 +116,9 @@ LK.T = {
     idxWriteErr: "Index gemaakt maar niet kunnen schrijven: {e}", idxErr: "Fout: {e}", idxBad: "Dit is geen geldig looky-index.json-bestand.",
     idxBadRoot: "De gekozen map ‘{name}’ wordt niet gebruikt. Kies de bibliotheek ‘TechTip - Documenten’.",
     admin: "Beheer",
+    autoReindex: "Automatisch bijwerken",
+    indexPc: "Deze PC is de index-PC",
+    autoChanged: "Wijziging gevonden, index bijgewerkt",
     autoGrant: "Toegang nodig",
     autoNeed: "Toegang tot de TechTip-map is nodig. Tik één keer op ‘Toegang nodig’.",
     autoNoFolder: "Geen TechTip-map. De laatst geladen index blijft beschikbaar.",
@@ -151,6 +160,7 @@ LK.T = {
       "• Egnyte Handleidingen: kies één keer de map ‘AA- HANDLEIDINGEN - MANUELS’. Alleen namen worden geïndexeerd (geen bestandsinhoud). ‘Map openen in Egnyte’ opent de map van het bestand in de browser (login nodig). ‘Pad kopiëren’ zet het exacte Z:-pad op het klembord.",
       "• Egnyte AAS: kies één keer de map ‘AAS’ (Z:\\Shared\\DEENN\\Tecdocu\\AAS). Zelfde werking: alleen namen, ‘Map openen in Egnyte’ en ‘Pad kopiëren’. De web-link volgt hetzelfde patroon en is nog niet gecontroleerd.",
       "• Paramtool: ‘Index bijwerken’ neemt ook General\\Upload\\projecten\\param mee (bron Param: Familie_Submodel_Dossier_datum). Ontbreekt die map, dan gaat het scannen gewoon verder.",
+      "• Alleen de index-PC werkt de index automatisch bij. Zet onder Beheer ‘Deze PC is de index-PC’ aan (uit op elk toestel tot je het daar aanzet). ‘Automatisch bijwerken’ staat aan. Looky vergelijkt dan om de 5 minuten, en wanneer het venster weer actief wordt, de al toegestane mappen ESC_Share, ESA_Share, Param, Egnyte Handleidingen en Egnyte AAS: aantal bestanden, namen, wijzigingsdatum en grootte. Geen nieuwe toestemmingsvraag. Bij een wijziging dezelfde bijwerking als ‘Index bijwerken’, en Beheer toont ‘Wijziging gevonden, index bijgewerkt’. Andere pc’s en iPhones doen dit niet. ‘Index bijwerken’ onder Beheer blijft daar wel mogelijk.",
       "• Inhoudstafel bijwerken: op de PC tools\\scan.ps1 draaien (PowerShell). De eerste keer is traag; daarna alleen gewijzigde PDF’s. Laad daarna de index opnieuw.",
       "• Tech-gegevens onderaan deze help komen van het TechTip-setupscript. ‘Wissen’ verwijdert ze alleen uit deze browser. Het pad is de verwachte TechTip-map; Looky heeft het niet nodig om te werken.",
       "## iPhone / iPad",
@@ -173,6 +183,9 @@ LK.T = {
     idxWriteErr: "Index créé mais impossible de l'écrire : {e}", idxErr: "Erreur : {e}", idxBad: "Ce n'est pas un fichier looky-index.json valide.",
     idxBadRoot: "Le dossier choisi « {name} » n'est pas utilisé. Choisissez la bibliothèque « TechTip - Documenten ».",
     admin: "Gestion",
+    autoReindex: "Mise à jour automatique",
+    indexPc: "Ce PC est le PC d'index",
+    autoChanged: "Modification trouvée, index mis à jour",
     autoGrant: "Accès requis",
     autoNeed: "L'accès au dossier TechTip est requis. Touchez une fois « Accès requis ».",
     autoNoFolder: "Pas de dossier TechTip. Le dernier index chargé reste disponible.",
@@ -214,6 +227,7 @@ LK.T = {
       "• Manuels Egnyte : choisissez une fois le dossier « AA- HANDLEIDINGEN - MANUELS ». Seuls les noms sont indexés (pas le contenu). « Ouvrir le dossier dans Egnyte » ouvre le dossier du fichier dans le navigateur (connexion requise). « Copier le chemin » met le chemin Z: exact dans le presse-papiers.",
       "• Egnyte AAS : choisissez une fois le dossier « AAS » (Z:\\Shared\\DEENN\\Tecdocu\\AAS). Même principe : noms seulement, « Ouvrir le dossier dans Egnyte » et « Copier le chemin ». Le lien web suit le même modèle et n'est pas encore vérifié.",
       "• Paramtool : « Mettre à jour l'index » inclut aussi General\\Upload\\projecten\\param (source Param). Si ce dossier manque, l'analyse continue.",
+      "• Seul le PC d'index met l'index à jour automatiquement. Activez sous Gestion « Ce PC est le PC d'index » (éteint sur chaque appareil jusqu'à ce que vous l'activiez). « Mise à jour automatique » est activée. Looky compare alors toutes les 5 minutes, et quand la fenêtre redevient active, les dossiers déjà autorisés ESC_Share, ESA_Share, Param, Manuels Egnyte et Egnyte AAS : nombre de fichiers, noms, date de modification et taille. Aucune nouvelle demande d'accès. En cas de changement, la même mise à jour que « Mettre à jour l'index », et Gestion affiche « Modification trouvée, index mis à jour ». Les autres PC et les iPhones ne le font pas. « Mettre à jour l'index » sous Gestion reste possible.",
       "• Mettre à jour le sommaire : sur PC, lancer tools\\scan.ps1 (PowerShell). La première fois est lente ; ensuite seulement les PDF modifiés. Rechargez ensuite l’index.",
       "• Les données technicien en bas de cette aide viennent du script de configuration TechTip. « Effacer » ne les retire que de ce navigateur. Le chemin est le dossier TechTip attendu ; Looky n'en a pas besoin pour fonctionner.",
       "## iPhone / iPad",

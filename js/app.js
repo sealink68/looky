@@ -5,6 +5,7 @@
   var savedLang = LK.pref("lang");
   var lang = savedLang === "fr" || savedLang === "nl" ? savedLang : techLang(), IX = {}, HANDLES = {}, LIB = null, FS = typeof window.showDirectoryPicker === "function";
   var srcFilter = "all", egnyteCancel = false, egnyteBusy = false, lastTechSkip = 0, lastEgSkip = 0;
+  var scanning = false, checking = false, autoReady = false, autoTimer = null, nextCheckAt = 0;
   function techLang() {
     try {
       var ts = window.TechSetup && TechSetup.read ? TechSetup.read() : null;
@@ -33,12 +34,19 @@
     renderIdx(); if ($("res").dataset.done) run();
   }
   function adminOn() { return LK.pref("admin") === "1"; }
+  function autoOn() { return LK.pref("auto") !== "0"; }
+  function indexPcOn() { return LK.pref("indexpc") === "1"; }
+  function canAuto() { return FS && adminOn() && autoOn() && indexPcOn() && navigator.onLine; }
   function applyAdmin() {
     var on = adminOn();
     var b = $("btnAdmin");
     if (b) b.setAttribute("aria-pressed", String(on));
     if ($("idxInfo")) $("idxInfo").hidden = !on;
-    if ($("btnUpdate")) $("btnUpdate").hidden = !FS || !on;
+    var show = FS && on;
+    if ($("btnUpdate")) $("btnUpdate").hidden = !show;
+    if ($("btnAuto")) { $("btnAuto").hidden = !show; $("btnAuto").setAttribute("aria-pressed", String(autoOn())); }
+    if ($("btnIndexPc")) { $("btnIndexPc").hidden = !show; $("btnIndexPc").setAttribute("aria-pressed", String(indexPcOn())); }
+    armAuto();
   }
   function setSrc(v) {
     srcFilter = v || "all";
@@ -141,14 +149,32 @@
       await store({ app: "looky", version: o.version || C.VERSION, share: s, generated: o.generated, count: by[s].length, entries: by[s] });
     }
   }
-  async function build(root) {
+  function paintLocks() {
+    if ($("btnUpdate")) $("btnUpdate").disabled = scanning;
+    LK.egnyteList().forEach(function (src) { var b = $(src.domId); if (b) b.disabled = scanning || egnyteBusy; });
+    if ($("btnEgnyteCancel")) $("btnEgnyteCancel").hidden = !egnyteBusy;
+  }
+  function noteSlow(started) {
+    var slow = C.REINDEX_SLOW_MS != null ? C.REINDEX_SLOW_MS : 60000;
+    var back = C.REINDEX_BACKOFF_MS != null ? C.REINDEX_BACKOFF_MS : 900000;
+    if (Date.now() - started >= slow) nextCheckAt = Date.now() + back;
+  }
+  async function build(root, opt) {
+    opt = opt || {};
+    if (scanning || egnyteBusy) return false;
+    var started = 0, wrote = false;
+    scanning = true; paintLocks();
     try {
-      if (!root) { if (!FS) { msg(t("noFs"), true); return; } root = await window.showDirectoryPicker({ id: "looky-techtip", mode: "readwrite" }); }
-      if (LK.indexDirParts(root && root.name) == null) { msg(t("idxBadRoot", { name: (root && root.name) || "" }), true); return; }
-      if (!(await permOk(root, true))) { msg(t("idxErr", { e: "permission" }), true); return; }
+      if (!root) {
+        if (opt.auto || !FS) { if (!opt.auto) msg(t("noFs"), true); return false; }
+        root = await window.showDirectoryPicker({ id: "looky-techtip", mode: "readwrite" });
+      }
+      if (LK.indexDirParts(root && root.name) == null) { if (!opt.auto) msg(t("idxBadRoot", { name: (root && root.name) || "" }), true); return false; }
+      if (!(await permOk(root, !opt.auto))) { if (!opt.auto) msg(t("idxErr", { e: "permission" }), true); return false; }
       LIB = root; await LK.hSet(C.LIB, root);
-      msg(t("idxBusy", { n: 0 }));
-      var ix = await LK.scanLibrary(root, function (n) { msg(t("idxBusy", { n: n })); });
+      if (!opt.quiet) msg(t("idxBusy", { n: 0 }));
+      started = Date.now();
+      var ix = await LK.scanLibrary(root, function (n) { if (!opt.quiet) msg(t("idxBusy", { n: n })); });
       var roots = ix.roots || {}, rname;
       for (rname in roots) {
         try { HANDLES[rname] = roots[rname]; await LK.hSet(rname, roots[rname]); } catch (e) {}
@@ -164,17 +190,15 @@
       var sum = { f: C.INDEX, n: packed.count, k: packed.skipped || 0 };
       var done = t("idxDone", sum);
       if (ix.missing && ix.missing.length) done += " " + t("idxSkipFolder", { s: ix.missing.join(", ") });
-      try { await LK.writeIndex(root, packed); msg(done); }
+      try { await LK.writeIndex(root, packed); wrote = true; if (!opt.quiet) msg(done); }
       catch (e) { msg(t("idxWriteErr", { e: e.message || e }) + " " + t("idxSum", sum), true); }
       await storeAll(packed);
-    } catch (e) { if (e && e.name === "AbortError") return; msg(t("idxErr", { e: (e && e.message) || e }), true); }
+      return wrote;
+    } catch (e) { if (e && e.name === "AbortError") return false; msg(t("idxErr", { e: (e && e.message) || e }), true); return false; }
+    finally { scanning = false; if (started) noteSlow(started); paintLocks(); }
   }
   /* Names and paths only. id selects which Egnyte source; a missing id keeps the manuals source. */
-  function setEgnyteBusy(on) {
-    egnyteBusy = on;
-    LK.egnyteList().forEach(function (src) { var b = $(src.domId); if (b) b.disabled = on; });
-    if ($("btnEgnyteCancel")) $("btnEgnyteCancel").hidden = !on;
-  }
+  function setEgnyteBusy(on) { egnyteBusy = on; paintLocks(); }
   function storedEgnyte(exceptId) {
     var out = [];
     LK.egnyteList().forEach(function (src) {
@@ -183,27 +207,30 @@
     });
     return out;
   }
-  async function scanEgnyte(id, root) {
+  async function scanEgnyte(id, root, opt) {
+    opt = opt || {};
     var spec = LK.egnyteById(id) || LK.egnyteList()[0];
-    if (!spec || egnyteBusy) return;
+    if (!spec || egnyteBusy || scanning) return false;
+    var started = 0, wrote = false;
     try {
       if (!root) {
-        if (!FS) { egMsg(t("noFs"), true); return; }
+        if (opt.auto || !FS) { if (!opt.auto) egMsg(t("noFs"), true); return false; }
         root = await window.showDirectoryPicker({ id: "looky-" + spec.id, mode: "read" });
       }
       if (!root || root.name !== spec.folder) {
-        egMsg(t("egnyteBad", { got: (root && root.name) || "", expect: spec.folder }), true);
-        return;
+        if (!opt.auto) egMsg(t("egnyteBad", { got: (root && root.name) || "", expect: spec.folder }), true);
+        return false;
       }
-      if (!(await permOk(root, true, "read"))) { egMsg(t("idxErr", { e: "permission" }), true); return; }
+      if (!(await permOk(root, !opt.auto, "read"))) { if (!opt.auto) egMsg(t("idxErr", { e: "permission" }), true); return false; }
       await LK.hSet(spec.key, root);
       HANDLES[spec.id] = root;
       egnyteCancel = false; setEgnyteBusy(true);
-      egMsg(t("egnyteBusy", { n: 0 }));
-      var ix = await LK.scan(root, function (n) { egMsg(t("egnyteBusy", { n: n })); }, spec.id, {
+      if (!opt.quiet) egMsg(t("egnyteBusy", { n: 0 }));
+      started = Date.now();
+      var ix = await LK.scan(root, function (n) { if (!opt.quiet) egMsg(t("egnyteBusy", { n: n })); }, spec.id, {
         namesOnly: true, source: spec.id, shouldCancel: function () { return egnyteCancel; }
       });
-      if (ix.cancelled || egnyteCancel) { egMsg(t("egnyteCancelled")); return; }
+      if (ix.cancelled || egnyteCancel) { if (!opt.quiet) egMsg(t("egnyteCancelled")); return false; }
       lastEgSkip = ix.skipped || 0;
       var techEntries = [];
       var prev = [];
@@ -212,17 +239,68 @@
       });
       LK.carryToc(ix.entries, prev);
       var packed = LK.combineIndex({ entries: techEntries, skipped: lastTechSkip, shares: LK.shareNames(), generated: new Date().toISOString() }, storedEgnyte(spec.id).concat(ix.entries), lastEgSkip);
+      wrote = true;
       if (LIB) {
         try { await LK.writeIndex(LIB, packed); }
-        catch (e) { egMsg(t("idxWriteErr", { e: e.message || e }), true); }
+        catch (e) { wrote = false; egMsg(t("idxWriteErr", { e: e.message || e }), true); }
       }
       await storeAll(packed);
-      egMsg(LIB ? t("egnyteDone", { n: ix.count, k: ix.skipped || 0 }) : t("egnyteNoLib", { n: ix.count, k: ix.skipped || 0 }));
-    } catch (e) { if (e && e.name === "AbortError") return; egMsg(t("idxErr", { e: (e && e.message) || e }), true); }
-    finally {
-      setEgnyteBusy(false);
-    }
+      if (!opt.quiet) egMsg(LIB ? t("egnyteDone", { n: ix.count, k: ix.skipped || 0 }) : t("egnyteNoLib", { n: ix.count, k: ix.skipped || 0 }));
+      return wrote;
+    } catch (e) { if (e && e.name === "AbortError") return false; egMsg(t("idxErr", { e: (e && e.message) || e }), true); return false; }
+    finally { if (started || egnyteBusy) { setEgnyteBusy(false); if (started) noteSlow(started); } }
   }
+  /* Already-granted handles only. A background check never calls requestPermission or the folder picker. */
+  async function changedSources() {
+    var tech = false, eg = [], i, spec, h, live, have, specs;
+    if (LIB && await permOk(LIB, false, "read")) {
+      specs = LK.shareSpecs();
+      for (i = 0; i < specs.length; i++) {
+        spec = specs[i]; h = HANDLES[spec.name];
+        if (!h || !(await permOk(h, false, "read"))) continue;
+        try { live = await LK.dirSignature(h, { namesOnly: false }); }
+        catch (e) { continue; }
+        have = LK.entriesSignature((IX[spec.name] && IX[spec.name].entries) || [], false);
+        if (live !== have) tech = true;
+      }
+    }
+    specs = LK.egnyteList();
+    for (i = 0; i < specs.length; i++) {
+      spec = specs[i]; h = HANDLES[spec.id];
+      if (!h || h.name !== spec.folder || !(await permOk(h, false, "read"))) continue;
+      try { live = await LK.dirSignature(h, { namesOnly: true }); }
+      catch (e2) { continue; }
+      have = LK.entriesSignature((IX[spec.id] && IX[spec.id].entries) || [], true);
+      if (live !== have) eg.push(spec.id);
+    }
+    return { tech: tech, eg: eg };
+  }
+  async function autoCheck() {
+    if (!autoReady || checking || scanning || egnyteBusy) return false;
+    if (!canAuto() || Date.now() < nextCheckAt) return false;
+    checking = true;
+    try {
+      var plan = await changedSources();
+      if (scanning || egnyteBusy) return false;
+      if (!plan.tech && !plan.eg.length) return false;
+      var did = false, i;
+      if (plan.tech) did = !!(await build(LIB, { auto: true, quiet: true }));
+      for (i = 0; i < plan.eg.length; i++) {
+        if (scanning || egnyteBusy) break;
+        if (await scanEgnyte(plan.eg[i], HANDLES[plan.eg[i]], { auto: true, quiet: true })) did = true;
+      }
+      if (did) msg(t("autoChanged"), false);
+      return did;
+    } catch (e) { msg(t("idxErr", { e: (e && e.message) || e }), true); return false; }
+    finally { checking = false; }
+  }
+  function armAuto() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    if (!autoReady || !canAuto()) return;
+    autoTimer = setInterval(function () { autoCheck(); }, C.REINDEX_MS || 300000);
+  }
+  LK.checkChanges = autoCheck;
+  LK.armAuto = armAuto;
   /* On open: read looky-index.json from the stored folder. queryPermission only; a gesture is a separate button. */
   async function autoLoad() {
     if (!FS || !LIB) { msg(t("autoNoFolder"), false); return; }
@@ -434,6 +512,8 @@
     document.querySelectorAll("#lang button").forEach(function (b) { b.addEventListener("click", function () { lang = b.dataset.l; LK.pref("lang", lang); applyLang(); }); });
     $("btnAdmin").addEventListener("click", function () { LK.pref("admin", adminOn() ? "0" : "1"); applyAdmin(); });
     $("btnUpdate").addEventListener("click", function () { build(null); });
+    $("btnAuto").addEventListener("click", function () { LK.pref("auto", autoOn() ? "0" : "1"); applyAdmin(); });
+    $("btnIndexPc").addEventListener("click", function () { LK.pref("indexpc", indexPcOn() ? "0" : "1"); applyAdmin(); });
     $("btnGrant").addEventListener("click", async function () {
       if (!LIB) return;
       try { if (!(await permOk(LIB, true, "read"))) { msg(t("autoNeed"), false); return; } }
@@ -467,8 +547,10 @@
     $("extParam").addEventListener("click", function () { toggleGroup("param", LK.EXT.param); });
     $("extOffice").addEventListener("click", function () { toggleGroup("office", LK.EXT.office); });
     LK.combo($("q"), suggestItems, function () { onQuery(); });
-    function net() { $("off").hidden = navigator.onLine; }
+    function net() { $("off").hidden = navigator.onLine; armAuto(); }
     window.addEventListener("online", net); window.addEventListener("offline", net); net();
+    window.addEventListener("focus", function () { autoCheck(); });
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") autoCheck(); });
     try {
       var keys = await LK.idbKeys();
       for (var k of keys) {
@@ -488,6 +570,7 @@
     applyLang();
     try { await autoLoad(); } catch (e) { msg(t("autoKeep"), false); }
     run();
+    autoReady = true; armAuto();
     document.body.dataset.ready = "1";
     if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
   }

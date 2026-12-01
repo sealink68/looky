@@ -185,6 +185,52 @@
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
     return { app: "looky", version: C.VERSION, share: share, source: source, generated: new Date().toISOString(), count: entries.length, skipped: skipped, cancelled: cancelled, entries: entries };
   };
+  /* Cheap change check: file count, names, size and lastModified. namesOnly skips getFile (Egnyte streams content) and records 0,0. */
+  LK.dirSignature = async function (dir, opt) {
+    opt = opt || {};
+    var rows = [];
+    async function walk(d, pre) {
+      var it;
+      try { it = d.values(); }
+      catch (e) { if (skipErr(e)) return; throw e; }
+      while (true) {
+        var step;
+        try { step = await it.next(); }
+        catch (e) { if (skipErr(e)) return; throw e; }
+        if (step.done) return;
+        var ent = step.value;
+        try {
+          if (!ent || skipName(ent.name)) continue;
+          var p = pre ? pre + "/" + ent.name : ent.name;
+          if (ent.kind === "directory") { await walk(ent, p); continue; }
+          if (ent.name === C.INDEX) continue;
+          var size = 0, lm = 0;
+          if (!opt.namesOnly) {
+            var f = null;
+            if (typeof ent.getFile === "function") {
+              try { f = await ent.getFile(); }
+              catch (e) { if (skipErr(e)) continue; throw e; }
+            }
+            if (!f) continue;
+            size = f.size || 0; lm = f.lastModified || 0;
+          }
+          rows.push(p + "\t" + size + "\t" + lm);
+        } catch (e) { if (skipErr(e)) continue; throw e; }
+      }
+    }
+    await walk(dir, "");
+    rows.sort();
+    return rows.length + "\n" + rows.join("\n");
+  };
+  LK.entriesSignature = function (entries, namesOnly) {
+    var rows = [];
+    (entries || []).forEach(function (e) {
+      if (!e || skipName(e.name) || e.name === C.INDEX) return;
+      rows.push((e.path || e.name) + "\t" + (namesOnly ? 0 : (e.size || 0)) + "\t" + (namesOnly ? 0 : (e.lastModified || 0)));
+    });
+    rows.sort();
+    return rows.length + "\n" + rows.join("\n");
+  };
   /* Normalise SHARES entries: "ESC_Share" or {name, path, optional, source}. */
   LK.shareSpecs = function () {
     return (C.SHARES || []).map(function (s) {
