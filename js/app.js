@@ -42,7 +42,7 @@
   }
   function setSrc(v) {
     srcFilter = v || "all";
-    [["srcAll", "all"], ["srcTech", "techtip"], ["srcEgnyte", "egnyte"], ["srcParam", "param"]].forEach(function (p) {
+    [["srcAll", "all"], ["srcTech", "techtip"], ["srcEgnyte", "egnyte"], ["srcEgnyteAas", "egnyte-aas"], ["srcParam", "param"]].forEach(function (p) {
       var b = $(p[0]); if (b) b.setAttribute("aria-pressed", String(srcFilter === p[1]));
     });
   }
@@ -101,19 +101,19 @@
       var lab = document.createElement("label"), cb = document.createElement("input"), sp = document.createElement("span");
       cb.type = "checkbox"; cb.checked = LK.pref("off." + s) !== "1"; cb.title = t("idxUse");
       cb.addEventListener("change", (function (s, cb) { return function () { LK.pref("off." + s, cb.checked ? "0" : "1"); run(); }; })(s, cb));
-      sp.textContent = t("idxInfo", { s: s === "param" ? t("srcParam") : s, n: ix.count != null ? ix.count : ix.entries.length, d: fmtDate(ix.generated) });
+      sp.textContent = t("idxInfo", { s: s === "param" ? t("srcParam") : (LK.egnyteById(s) ? t(LK.egnyteById(s).labelKey) : s), n: ix.count != null ? ix.count : ix.entries.length, d: fmtDate(ix.generated) });
       if (Date.now() - new Date(ix.generated) > 30 * 864e5) { sp.textContent += " – " + t("idxOld"); sp.className = "old"; }
       lab.appendChild(cb); lab.appendChild(sp); row.appendChild(lab);
-      var egnyteRow = s === "egnyte";
-      var h = egnyteRow ? HANDLES[C.EGNYTE.KEY] : HANDLES[s];
-      if (FS && (egnyteRow || LIB || h)) {
+      var egSpec = LK.egnyteById(s);
+      var h = egSpec ? HANDLES[egSpec.id] : HANDLES[s];
+      if (FS && (egSpec || LIB || h)) {
         var b = document.createElement("button"); b.type = "button"; b.className = "sm upd";
-        var target = egnyteRow ? h : (LIB || h);
-        var ok = target ? await permOk(target, false, egnyteRow ? "read" : "readwrite") : false;
-        b.textContent = ok ? "🔄" : t("idxRenew", { s: egnyteRow ? t("egnytePick") : s }); b.title = t("idxUpdate");
-        b.addEventListener("click", (function (isEg, handle, granted) {
-          return function () { if (isEg) scanEgnyte(granted ? handle : null); else build(LIB); };
-        })(egnyteRow, h, ok));
+        var target = egSpec ? h : (LIB || h);
+        var ok = target ? await permOk(target, false, egSpec ? "read" : "readwrite") : false;
+        b.textContent = ok ? "🔄" : t("idxRenew", { s: egSpec ? t(egSpec.labelKey) : s }); b.title = t("idxUpdate");
+        b.addEventListener("click", (function (spec, handle, granted) {
+          return function () { if (spec) scanEgnyte(spec.id, granted ? handle : null); else build(LIB); };
+        })(egSpec, h, ok));
         row.appendChild(b);
       }
       var d = document.createElement("button"); d.type = "button"; d.className = "sm del"; d.textContent = "✕"; d.title = t("idxDel");
@@ -156,7 +156,8 @@
       var prev = [];
       Object.keys(IX).forEach(function (s) { (IX[s].entries || []).forEach(function (e) { prev.push(e); }); });
       LK.carryToc(ix.entries, prev);
-      var egEntries = (IX.egnyte && IX.egnyte.entries) || [];
+      var egEntries = [];
+      LK.egnyteList().forEach(function (src) { (IX[src.id] && IX[src.id].entries || []).forEach(function (e) { egEntries.push(e); }); });
       LK.carryToc(egEntries, prev);
       lastTechSkip = ix.skipped || 0;
       var packed = LK.combineIndex(ix, egEntries, lastEgSkip);
@@ -168,36 +169,49 @@
       await storeAll(packed);
     } catch (e) { if (e && e.name === "AbortError") return; msg(t("idxErr", { e: (e && e.message) || e }), true); }
   }
-  /* Names and paths only. Runs beside TechTip: its own status line, cancel keeps the previous Egnyte slice. */
-  async function scanEgnyte(root) {
-    if (egnyteBusy) return;
+  /* Names and paths only. id selects which Egnyte source; a missing id keeps the manuals source. */
+  function setEgnyteBusy(on) {
+    egnyteBusy = on;
+    LK.egnyteList().forEach(function (src) { var b = $(src.domId); if (b) b.disabled = on; });
+    if ($("btnEgnyteCancel")) $("btnEgnyteCancel").hidden = !on;
+  }
+  function storedEgnyte(exceptId) {
+    var out = [];
+    LK.egnyteList().forEach(function (src) {
+      if (exceptId && src.id === exceptId) return;
+      (IX[src.id] && IX[src.id].entries || []).forEach(function (e) { out.push(e); });
+    });
+    return out;
+  }
+  async function scanEgnyte(id, root) {
+    var spec = LK.egnyteById(id) || LK.egnyteList()[0];
+    if (!spec || egnyteBusy) return;
     try {
       if (!root) {
         if (!FS) { egMsg(t("noFs"), true); return; }
-        root = await window.showDirectoryPicker({ id: "looky-egnyte", mode: "read" });
+        root = await window.showDirectoryPicker({ id: "looky-" + spec.id, mode: "read" });
       }
-      if (!root || root.name !== C.EGNYTE.FOLDER) {
-        egMsg(t("egnyteBad", { got: (root && root.name) || "", expect: C.EGNYTE.FOLDER }), true);
+      if (!root || root.name !== spec.folder) {
+        egMsg(t("egnyteBad", { got: (root && root.name) || "", expect: spec.folder }), true);
         return;
       }
       if (!(await permOk(root, true, "read"))) { egMsg(t("idxErr", { e: "permission" }), true); return; }
-      await LK.hSet(C.EGNYTE.KEY, root);
-      HANDLES[C.EGNYTE.KEY] = root;
-      egnyteCancel = false; egnyteBusy = true;
-      $("btnEgnyte").disabled = true; $("btnEgnyteCancel").hidden = false;
+      await LK.hSet(spec.key, root);
+      HANDLES[spec.id] = root;
+      egnyteCancel = false; setEgnyteBusy(true);
       egMsg(t("egnyteBusy", { n: 0 }));
-      var ix = await LK.scan(root, function (n) { egMsg(t("egnyteBusy", { n: n })); }, "egnyte", {
-        namesOnly: true, source: "egnyte", shouldCancel: function () { return egnyteCancel; }
+      var ix = await LK.scan(root, function (n) { egMsg(t("egnyteBusy", { n: n })); }, spec.id, {
+        namesOnly: true, source: spec.id, shouldCancel: function () { return egnyteCancel; }
       });
       if (ix.cancelled || egnyteCancel) { egMsg(t("egnyteCancelled")); return; }
       lastEgSkip = ix.skipped || 0;
       var techEntries = [];
       var prev = [];
       Object.keys(IX).forEach(function (s) {
-        (IX[s].entries || []).forEach(function (e) { prev.push(e); if (s !== "egnyte") techEntries.push(e); });
+        (IX[s].entries || []).forEach(function (e) { prev.push(e); if (!LK.isEgnyteId(s)) techEntries.push(e); });
       });
       LK.carryToc(ix.entries, prev);
-      var packed = LK.combineIndex({ entries: techEntries, skipped: lastTechSkip, shares: C.SHARES.slice(), generated: new Date().toISOString() }, ix.entries, lastEgSkip);
+      var packed = LK.combineIndex({ entries: techEntries, skipped: lastTechSkip, shares: LK.shareNames(), generated: new Date().toISOString() }, storedEgnyte(spec.id).concat(ix.entries), lastEgSkip);
       if (LIB) {
         try { await LK.writeIndex(LIB, packed); }
         catch (e) { egMsg(t("idxWriteErr", { e: e.message || e }), true); }
@@ -206,9 +220,7 @@
       egMsg(LIB ? t("egnyteDone", { n: ix.count, k: ix.skipped || 0 }) : t("egnyteNoLib", { n: ix.count, k: ix.skipped || 0 }));
     } catch (e) { if (e && e.name === "AbortError") return; egMsg(t("idxErr", { e: (e && e.message) || e }), true); }
     finally {
-      egnyteBusy = false;
-      if ($("btnEgnyte")) $("btnEgnyte").disabled = false;
-      if ($("btnEgnyteCancel")) $("btnEgnyteCancel").hidden = true;
+      setEgnyteBusy(false);
     }
   }
   /* On open: read looky-index.json from the stored folder. queryPermission only; a gesture is a separate button. */
@@ -370,21 +382,21 @@
     r.slice(0, max).forEach(function (e) {
       var li = document.createElement("li"); li.className = "r";
       li.innerHTML = '<div class="rn"></div><div class="rp"></div><div class="rm"></div><div class="ra"></div>';
-      var eg = e.source === "egnyte" || e.share === "egnyte";
+      var specEg = LK.egnyteById(e.source) || LK.egnyteById(e.share);
       li.children[0].textContent = e.name;
       if (e.tocMatch) {
         li.children[0].appendChild(document.createTextNode(" "));
         var hint = document.createElement("span"); hint.className = "toc-hint"; hint.textContent = t("tocHint");
         li.children[0].appendChild(hint);
       }
-      li.children[1].textContent = eg ? (LK.egnyteWinPath(e.path) || e.path) : e.share + "/" + e.path;
+      li.children[1].textContent = specEg ? (LK.egnyteWinPath(e.path, specEg.id) || e.path) : e.share + "/" + e.path;
       li.children[2].textContent = (e.lastModified ? fmtDate(e.lastModified) + " · " : "") + (e.size ? fmtSize(e.size) : "") + [e.family, e.submodel, e.dossier].filter(Boolean).map(function (x) { return " · " + x; }).join("");
       var a = li.children[3];
-      if (eg) {
-        var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = t("egnyteTag"); a.appendChild(tag);
-        var eu = LK.egnyteUrl(e.path);
+      if (specEg) {
+        var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = t(specEg.tagKey); a.appendChild(tag);
+        var eu = LK.egnyteUrl(e.path, false, specEg.id);
         if (eu) { var el = document.createElement("a"); el.className = "sm eg"; el.href = eu; el.target = "_blank"; el.rel = "noopener"; el.textContent = t("egnyteOpen"); a.appendChild(el); }
-        a.appendChild(btn(t("copy"), "cpz", function (b) { copy(LK.egnyteWinPath(e.path), b); }));
+        a.appendChild(btn(t("copy"), "cpz", function (b) { copy(LK.egnyteWinPath(e.path, specEg.id), b); }));
       } else {
       if (FS && HANDLES[e.share]) {
         a.appendChild(btn(t("open"), "open", function () { openFile(e, false); }));
@@ -428,13 +440,21 @@
       catch (e) { msg(t("autoNeed"), false); return; }
       await autoLoad();
     });
-    $("btnEgnyte").hidden = !FS;
+    var egHost = $("egnyteButtons");
+    if (egHost) {
+      LK.egnyteList().forEach(function (src) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "sm"; b.id = src.domId; b.dataset.t = src.labelKey; b.hidden = !FS;
+        b.addEventListener("click", function () { scanEgnyte(src.id, null); });
+        egHost.appendChild(b);
+      });
+    }
     $("btnEgnyteCancel").hidden = true;
-    $("btnEgnyte").addEventListener("click", function () { scanEgnyte(null); });
     $("btnEgnyteCancel").addEventListener("click", function () { egnyteCancel = true; });
     $("srcAll").addEventListener("click", function () { setSrc("all"); run(); });
     $("srcTech").addEventListener("click", function () { setSrc("techtip"); run(); });
     $("srcEgnyte").addEventListener("click", function () { setSrc("egnyte"); run(); });
+    $("srcEgnyteAas").addEventListener("click", function () { setSrc("egnyte-aas"); run(); });
     $("srcParam").addEventListener("click", function () { setSrc("param"); run(); });
     $("btnLoad").addEventListener("click", function () { $("file").click(); });
     $("file").addEventListener("change", function () { loadFiles(this.files); this.value = ""; });
@@ -456,7 +476,13 @@
       }
     } catch (e) {}
     try { LIB = await LK.hGet(C.LIB); } catch (e) {}
-    try { var eh = await LK.hGet(C.EGNYTE.KEY); if (eh) HANDLES[C.EGNYTE.KEY] = eh; } catch (e3) {}
+    try {
+      var egs = LK.egnyteList(), ei;
+      for (ei = 0; ei < egs.length; ei++) {
+        var eh = await LK.hGet(egs[ei].key);
+        if (eh) HANDLES[egs[ei].id] = eh;
+      }
+    } catch (e3) {}
     for (var s of LK.shareNames().concat(Object.keys(IX))) { try { var h = await LK.hGet(s); if (h && h !== LIB) HANDLES[s] = h; } catch (e2) {} }
     if ($("appVer")) $("appVer").textContent = "v" + C.VERSION;
     applyLang();

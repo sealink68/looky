@@ -16,8 +16,8 @@ Techs sync the TechTip library themselves first, including **General**. On every
 
 ## Index format (`General/Upload/looky-index.json`, one file for both shares)
 Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
-`{app:"looky", version:10, generated (ISO), count, skipped, shares:["ESC_Share","ESA_Share","param"], sources:["techtip","egnyte","param"], entries:[{share, source?, path, name, ext, size, lastModified, family?, submodel?, dossier?, toc?}]}`
-Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder. Egnyte manuals are the same file, with `source:"egnyte"` and `share:"egnyte"`. Entries without `source` are TechTip. `toc`, when present, is a short list of words from the PDF table of contents only (capped at 2 KB). Files without a TOC omit the field. `LK.CFG.EGNYTE.WEB` is the verified folder view (`index.do#storage/files/1/…?p=`). A file link opens that file's parent folder; a direct file link is not used.
+`{app:"looky", version:11, generated (ISO), count, skipped, shares, sources:["techtip","egnyte","egnyte-aas","param"], entries:[...]}`
+Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder. Entries without `source` are TechTip. Egnyte manuals use `source:"egnyte"` and `share:"egnyte"` (the stored folder handle key stays `Egnyte`). Egnyte AAS is a second source, `egnyte-aas`, folder `AAS`, drive `Z:\Shared\DEENN\Tecdocu\AAS`. Its web base follows the manuals folder view and is unverified. A file link opens that file's parent folder.
 
 ## Inhoudstafel (PC)
 

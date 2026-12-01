@@ -220,11 +220,39 @@
     entries.sort(function (a, b) { return b.lastModified - a.lastModified; });
     return { app: "looky", version: C.VERSION, generated: new Date().toISOString(), count: entries.length, skipped: skipped, shares: shares, missing: missing, roots: roots, entries: entries };
   };
-  /* One file for TechTip shares and Egnyte. Entries without source stay TechTip. Egnyte entries keep share "egnyte" so older Looky still accepts the file. */
+  /* One file for TechTip shares and every Egnyte source. Entries without source stay TechTip.
+     An Egnyte entry keeps its own id as share (egnyte, egnyte-aas, …) so an older manuals index still loads. */
+  LK.egnyteList = function () {
+    var raw = C.EGNYTE, list = [], i, s;
+    if (!raw) return list;
+    if (!Array.isArray(raw)) raw = [raw];
+    for (i = 0; i < raw.length; i++) {
+      s = raw[i] || {};
+      list.push({
+        id: s.id || "egnyte",
+        key: s.key || s.KEY || "Egnyte",
+        folder: s.folder || s.FOLDER,
+        web: s.web || s.WEB || "",
+        drive: s.drive || s.DRIVE || "",
+        labelKey: s.labelKey || "egnytePick",
+        tagKey: s.tagKey || s.labelKey || "egnyteTag",
+        domId: s.domId || "btnEgnyte",
+        verified: s.verified !== false
+      });
+    }
+    return list;
+  };
+  LK.egnyteById = function (id) {
+    var list = LK.egnyteList(), i;
+    for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  };
+  LK.isEgnyteId = function (id) { return !!LK.egnyteById(id); };
   LK.combineIndex = function (tech, egnyteEntries, egSkipped) {
-    var entries = [], list = (tech && tech.entries) || [], i, c;
+    var entries = [], list = (tech && tech.entries) || [], i, c, id, sources;
     for (i = 0; i < list.length; i++) {
-      if (list[i].source === "egnyte" || list[i].share === "egnyte") continue;
+      id = list[i].source || list[i].share;
+      if (LK.isEgnyteId(id)) continue;
       c = Object.assign({}, list[i]);
       if (!c.source) c.source = "techtip";
       entries.push(c);
@@ -232,28 +260,33 @@
     list = egnyteEntries || [];
     for (i = 0; i < list.length; i++) {
       c = Object.assign({}, list[i]);
-      c.source = "egnyte";
-      c.share = "egnyte";
+      id = LK.isEgnyteId(c.source) ? c.source : (LK.isEgnyteId(c.share) ? c.share : "egnyte");
+      c.source = id;
+      c.share = id;
       entries.push(c);
     }
     entries.sort(function (a, b) { return (b.lastModified || 0) - (a.lastModified || 0); });
+    sources = ["techtip"];
+    entries.forEach(function (e) { if (e.source && sources.indexOf(e.source) < 0) sources.push(e.source); });
     return {
       app: "looky", version: C.VERSION, generated: (tech && tech.generated) || new Date().toISOString(),
       count: entries.length, skipped: ((tech && tech.skipped) || 0) + (egSkipped || 0),
-      shares: (tech && tech.shares) || C.SHARES.slice(), sources: ["techtip", "egnyte"], entries: entries
+      shares: (tech && tech.shares) || LK.shareNames(), sources: sources, entries: entries
     };
   };
-  /* Verified folder view: C.EGNYTE.WEB + encoded segments + "?p=". A file opens its parent folder (file deep links are unverified); asFolder opens that folder. Whitespace inside a name is preserved. */
-  LK.egnyteUrl = function (relPath, asFolder) {
-    var base = (C.EGNYTE && C.EGNYTE.WEB || "").replace(/\/+$/, "");
+  /* Folder view: source web + encoded segments + "?p=". A file opens its parent folder; asFolder opens that folder. */
+  LK.egnyteUrl = function (relPath, asFolder, id) {
+    var spec = (id && LK.egnyteById(id)) || LK.egnyteList()[0];
+    var base = spec && (spec.web || "").replace(/\/+$/, "");
     if (!base) return null;
     var parts = String(relPath || "").split("/").filter(function (s) { return s.length; });
     if (!asFolder && parts.length) parts.pop();
     var tail = parts.map(encodeURIComponent).join("/");
     return base + (tail ? "/" + tail : "") + "?p=";
   };
-  LK.egnyteWinPath = function (relPath) {
-    var base = (C.EGNYTE && C.EGNYTE.DRIVE || "").replace(/\\+$/, "");
+  LK.egnyteWinPath = function (relPath, id) {
+    var spec = (id && LK.egnyteById(id)) || LK.egnyteList()[0];
+    var base = spec && (spec.drive || "").replace(/\\+$/, "");
     if (!base) return null;
     if (!relPath) return base;
     return base + "\\" + String(relPath).split("/").join("\\");
@@ -348,7 +381,8 @@
     indexes.forEach(function (ix) {
       ix.entries.forEach(function (e) {
         if (exts && exts.indexOf((e.ext || LK.ext(e.name)).toLowerCase()) < 0) return;
-        var es = e.source === "egnyte" || e.share === "egnyte" ? "egnyte" : (e.source === "param" || e.share === "param" ? "param" : "techtip");
+        var specEg = LK.egnyteById(e.source) || LK.egnyteById(e.share);
+        var es = specEg ? specEg.id : (e.source === "param" || e.share === "param" ? "param" : "techtip");
         if (q.source && q.source !== "all" && es !== q.source) return;
         var viaToc = false, i, g;
         for (i = 0; i < groups.length; i++) {

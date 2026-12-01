@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 10,
+  VERSION: 11,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -29,17 +29,35 @@ LK.CFG = {
     "ESA_Share": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/ESA_Share",
     "param": "https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/projecten/param"
   },
-  /* Egnyte manuals. Folder name must match exactly (including spaces).
-     WEB is verified (folder view, Joachim 29/11): index.do#storage/files/1/<path>?p=
-     A file deep link is unverified, so a file opens its parent folder; a folder path opens itself.
-     Domain + base stay in this one constant. Relative segments are encodeURIComponent'd onto WEB.
-     DRIVE is the Z: path prefix for clipboard. */
-  EGNYTE: {
-    KEY: "Egnyte",
-    FOLDER: "AA- HANDLEIDINGEN - MANUELS",
-    WEB: "https://dormakabaint.egnyte.com/app/index.do#storage/files/1/Shared/BEBGS/Services/TECHNICAL%20SUPPORT/AA-%20HANDLEIDINGEN%20-%20MANUELS",
-    DRIVE: "Z:\\Shared\\BEBGS\\Services\\TECHNICAL SUPPORT\\AA- HANDLEIDINGEN - MANUELS"
-  },
+  /* Egnyte sources. Each item is picked once; the folder name must match exactly.
+     web is index.do#storage/files/1/<path>?p= plus encoded relative segments.
+     Manuals web is verified (folder view, Joachim 29/11). AAS web is UNVERIFIED (same pattern).
+     A file opens its parent folder. drive is the Z: prefix for the clipboard.
+     id "egnyte" and key "Egnyte" keep already stored manuals indexes and folder handles. */
+  EGNYTE: [
+    {
+      id: "egnyte",
+      key: "Egnyte",
+      folder: "AA- HANDLEIDINGEN - MANUELS",
+      web: "https://dormakabaint.egnyte.com/app/index.do#storage/files/1/Shared/BEBGS/Services/TECHNICAL%20SUPPORT/AA-%20HANDLEIDINGEN%20-%20MANUELS",
+      drive: "Z:\\Shared\\BEBGS\\Services\\TECHNICAL SUPPORT\\AA- HANDLEIDINGEN - MANUELS",
+      labelKey: "egnytePick",
+      tagKey: "egnyteTag",
+      domId: "btnEgnyte",
+      verified: true
+    },
+    {
+      id: "egnyte-aas",
+      key: "EgnyteAAS",
+      folder: "AAS",
+      web: "https://dormakabaint.egnyte.com/app/index.do#storage/files/1/Shared/DEENN/Tecdocu/AAS",
+      drive: "Z:\\Shared\\DEENN\\Tecdocu\\AAS",
+      labelKey: "egnyteAas",
+      tagKey: "egnyteAas",
+      domId: "btnEgnyteAas",
+      verified: false
+    }
+  ],
   MAX_RESULTS: 300,
   /* hidden, Office locks, cloud-sync temps, and Windows junk — not real share files */
   SKIP: /^(?:~\$|\.|desktop\.ini$|thumbs\.db$)|(?:\.tmp(?:\.drivedownload|\.driveupload)?$)/i
@@ -99,7 +117,7 @@ LK.T = {
     autoLoaded: "Index gelezen uit de map ({n} bestanden).",
     idxLoaded: "Index geladen: {s} ({n} bestanden, {d}).", idxOld: "Let op: index ouder dan 30 dagen.",
     noFs: "Index bijwerken kan enkel op een PC in Google Chrome of Edge.",
-    egnytePick: "Egnyte Handleidingen", egnyteCancel: "Annuleren", egnyteTag: "Egnyte",
+    egnytePick: "Egnyte Handleidingen", egnyteAas: "Egnyte AAS", egnyteCancel: "Annuleren", egnyteTag: "Egnyte",
     egnyteOpen: "Map openen in Egnyte", egnyteBusy: "Egnyte scannen… {n} bestanden",
     egnyteDone: "Egnyte: {n} bestanden geïndexeerd, {k} overgeslagen.",
     egnyteNoLib: "Egnyte: {n} bestanden in Looky. Koppel TechTip om looky-index.json mee te schrijven.",
@@ -131,6 +149,7 @@ LK.T = {
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
       "• ‘Openen in SharePoint’ (alle toestellen) opent het bestand in de browser; dit vraagt internet en toegang tot TechTip.",
       "• Egnyte Handleidingen: kies één keer de map ‘AA- HANDLEIDINGEN - MANUELS’. Alleen namen worden geïndexeerd (geen bestandsinhoud). ‘Map openen in Egnyte’ opent de map van het bestand in de browser (login nodig). ‘Pad kopiëren’ zet het exacte Z:-pad op het klembord.",
+      "• Egnyte AAS: kies één keer de map ‘AAS’ (Z:\\Shared\\DEENN\\Tecdocu\\AAS). Zelfde werking: alleen namen, ‘Map openen in Egnyte’ en ‘Pad kopiëren’. De web-link volgt hetzelfde patroon en is nog niet gecontroleerd.",
       "• Paramtool: ‘Index bijwerken’ neemt ook General\\Upload\\projecten\\param mee (bron Param: Familie_Submodel_Dossier_datum). Ontbreekt die map, dan gaat het scannen gewoon verder.",
       "• Inhoudstafel bijwerken: op de PC tools\\scan.ps1 draaien (PowerShell). De eerste keer is traag; daarna alleen gewijzigde PDF’s. Laad daarna de index opnieuw.",
       "• Tech-gegevens onderaan deze help komen van het TechTip-setupscript. ‘Wissen’ verwijdert ze alleen uit deze browser. Het pad is de verwachte TechTip-map; Looky heeft het niet nodig om te werken.",
@@ -161,7 +180,7 @@ LK.T = {
     autoLoaded: "Index lu dans le dossier ({n} fichiers).",
     idxLoaded: "Index chargé : {s} ({n} fichiers, {d}).", idxOld: "Attention : index de plus de 30 jours.",
     noFs: "La mise à jour de l'index n'est possible que sur PC dans Google Chrome ou Edge.",
-    egnytePick: "Manuels Egnyte", egnyteCancel: "Annuler", egnyteTag: "Egnyte",
+    egnytePick: "Manuels Egnyte", egnyteAas: "Egnyte AAS", egnyteCancel: "Annuler", egnyteTag: "Egnyte",
     egnyteOpen: "Ouvrir le dossier dans Egnyte", egnyteBusy: "Analyse Egnyte… {n} fichiers",
     egnyteDone: "Egnyte : {n} fichiers indexés, {k} ignorés.",
     egnyteNoLib: "Egnyte : {n} fichiers dans Looky. Reliez TechTip pour écrire looky-index.json.",
@@ -193,6 +212,7 @@ LK.T = {
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
       "• « Ouvrir dans SharePoint » (tous les appareils) ouvre le fichier dans le navigateur ; il faut internet et l'accès à TechTip.",
       "• Manuels Egnyte : choisissez une fois le dossier « AA- HANDLEIDINGEN - MANUELS ». Seuls les noms sont indexés (pas le contenu). « Ouvrir le dossier dans Egnyte » ouvre le dossier du fichier dans le navigateur (connexion requise). « Copier le chemin » met le chemin Z: exact dans le presse-papiers.",
+      "• Egnyte AAS : choisissez une fois le dossier « AAS » (Z:\\Shared\\DEENN\\Tecdocu\\AAS). Même principe : noms seulement, « Ouvrir le dossier dans Egnyte » et « Copier le chemin ». Le lien web suit le même modèle et n'est pas encore vérifié.",
       "• Paramtool : « Mettre à jour l'index » inclut aussi General\\Upload\\projecten\\param (source Param). Si ce dossier manque, l'analyse continue.",
       "• Mettre à jour le sommaire : sur PC, lancer tools\\scan.ps1 (PowerShell). La première fois est lente ; ensuite seulement les PDF modifiés. Rechargez ensuite l’index.",
       "• Les données technicien en bas de cette aide viennent du script de configuration TechTip. « Effacer » ne les retire que de ce navigateur. Le chemin est le dossier TechTip attendu ; Looky n'en a pas besoin pour fonctionner.",

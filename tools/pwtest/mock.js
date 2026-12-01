@@ -46,6 +46,15 @@
   function picked() { try { var v = JSON.parse(sessionStorage.getItem("picked") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   window.showDirectoryPicker = function (opts) {
     window.__log.push("picker");
+    if (opts && opts.id === "looky-egnyte-aas") {
+      window.__log.push("picker-egnyte");
+      window.__log.push("picker-aas");
+      var an = sessionStorage.getItem("aasName") || "AAS";
+      var aspec = {};
+      try { aspec = JSON.parse(sessionStorage.getItem("mockaas") || "{}"); } catch (e2) {}
+      window.__aas = build(an, aspec);
+      return Promise.resolve(window.__aas);
+    }
     if (opts && opts.id === "looky-egnyte") {
       window.__log.push("picker-egnyte");
       var name = sessionStorage.getItem("egnyteName") || "AA- HANDLEIDINGEN - MANUELS";
@@ -65,6 +74,15 @@
   };
   window.__hGet = function (s) {
     if (picked().indexOf(s) < 0) return Promise.resolve(undefined);
+    if (s === "EgnyteAAS") {
+      if (!window.__aas) {
+        var an = sessionStorage.getItem("aasName") || "AAS";
+        var aspec = {};
+        try { aspec = JSON.parse(sessionStorage.getItem("mockaas") || "{}"); } catch (e2) {}
+        window.__aas = build(an, aspec);
+      }
+      return Promise.resolve(window.__aas);
+    }
     if (s === "Egnyte") {
       if (!window.__egnyte) {
         var name = sessionStorage.getItem("egnyteName") || "AA- HANDLEIDINGEN - MANUELS";
