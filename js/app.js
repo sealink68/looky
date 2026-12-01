@@ -37,6 +37,7 @@
     var on = adminOn();
     var b = $("btnAdmin");
     if (b) b.setAttribute("aria-pressed", String(on));
+    if ($("idxInfo")) $("idxInfo").hidden = !on;
     if ($("btnUpdate")) $("btnUpdate").hidden = !FS || !on;
   }
   function setSrc(v) {

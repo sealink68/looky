@@ -23,18 +23,22 @@
 </header>
 <main>
   <section class="card" id="idx">
-    <h2 data-t="idxH"></h2>
-    <p id="idxNone" data-t="idxNone"></p>
-    <div id="idxList"></div>
-    <div class="row">
+    <div id="idxInfo" hidden>
+      <h2 data-t="idxH"></h2>
+      <p id="idxNone" data-t="idxNone"></p>
+      <div id="idxList"></div>
+      <div class="row">
+        <button type="button" id="btnUpdate" data-t="idxUpdate" hidden></button>
+      </div>
+      <p id="msg" class="msg" role="status"></p>
+    </div>
+    <div class="row" id="idxActions">
       <button type="button" id="btnGrant" class="sm" data-t="autoGrant" hidden></button>
-      <button type="button" id="btnUpdate" data-t="idxUpdate" hidden></button>
       <button type="button" id="btnEgnyte" data-t="egnytePick"></button>
       <button type="button" id="btnEgnyteCancel" class="sec" data-t="egnyteCancel" hidden></button>
       <button type="button" id="btnLoad" data-t="idxLoad"></button>
       <input type="file" id="file" accept=".json,application/json" multiple hidden>
     </div>
-    <p id="msg" class="msg" role="status"></p>
     <p id="egnyteMsg" class="msg" role="status"></p>
   </section>
   <form class="card" id="f" autocomplete="off">

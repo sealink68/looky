@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 8,
+  VERSION: 9,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -116,7 +116,7 @@ LK.T = {
       "• Resultaten: nieuwste eerst, terwijl je typt.",
       "## Index (PC)",
       "1. Synchroniseer eerst zelf de SharePoint-bibliotheek TechTip, inclusief de map General. Op elke pc heet de lokale map ‘TechTip - Documenten’ (onder dormakaba Group), dezelfde naam ongeacht de taal van Windows.",
-      "2. Bij het openen leest Looky looky-index.json uit de gekozen map. Voor ‘TechTip - Documenten’ is dat General\\Upload. Kies je General, dan leest Looky de map Upload. Kies je Upload, dan leest Looky het bestand daar rechtstreeks. Vraagt de browser om toegang, tik dan één keer op ‘Toegang nodig’. Lukt het laden niet, dan blijft de vorige index staan. ‘Index bijwerken’ verschijnt pas als je ‘Beheer’ aanzet.",
+      "2. Bij het openen leest Looky looky-index.json uit de gekozen map. Voor ‘TechTip - Documenten’ is dat General\\Upload. Kies je General, dan leest Looky de map Upload. Kies je Upload, dan leest Looky het bestand daar rechtstreeks. Vraagt de browser om toegang, tik dan één keer op ‘Toegang nodig’ (die knop blijft zichtbaar). Lukt het laden niet, dan blijft de vorige index staan. Aantallen, datum en meldingen over de index, en ‘Index bijwerken’, zie je pas als je ‘Beheer’ aanzet. ‘Egnyte Handleidingen’ blijft altijd zichtbaar.",
       "3. Looky scant ESC_Share en ESA_Share en schrijft één gezamenlijke index naar General\\Upload\\looky-index.json. In ESC_Share en ESA_Share zelf wordt niets geschreven.",
       "• Tijdelijke synchronisatiebestanden (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) en bestanden die tijdens het synchroniseren verdwijnen, worden overgeslagen. De index wordt toch geschreven.",
       "4. Op de PC kan je resultaten rechtstreeks openen of downloaden.",
@@ -176,7 +176,7 @@ LK.T = {
       "• Résultats : les plus récents d'abord, pendant la saisie.",
       "## Index (PC)",
       "1. Synchronisez d'abord vous-même la bibliothèque SharePoint TechTip, y compris le dossier General. Sur chaque PC le dossier local s'appelle « TechTip - Documenten » (sous dormakaba Group) : le même nom, quelle que soit la langue de Windows.",
-      "2. À l'ouverture, Looky lit looky-index.json dans le dossier choisi. Pour « TechTip - Documenten », c'est General\\Upload. Si vous choisissez General, Looky lit le dossier Upload. Si vous choisissez Upload, Looky lit le fichier directement là. Si le navigateur demande l'accès, touchez une fois « Accès requis ». Si la lecture échoue, l'index précédent reste. « Mettre à jour l'index » n'apparaît qu'après avoir activé « Gestion ».",
+      "2. À l'ouverture, Looky lit looky-index.json dans le dossier choisi. Pour « TechTip - Documenten », c'est General\\Upload. Si vous choisissez General, Looky lit le dossier Upload. Si vous choisissez Upload, Looky lit le fichier directement là. Si le navigateur demande l'accès, touchez une fois « Accès requis » (ce bouton reste visible). Si la lecture échoue, l'index précédent reste. Les nombres, la date et les messages sur l'index, ainsi que « Mettre à jour l'index », n'apparaissent qu'avec « Gestion ». « Manuels Egnyte » reste toujours visible.",
       "3. Looky analyse ESC_Share et ESA_Share et écrit un seul index commun dans General\\Upload\\looky-index.json. Rien n'est écrit dans ESC_Share ni ESA_Share.",
       "• Les fichiers temporaires de synchronisation (.tmp, .tmp.drivedownload, .tmp.driveupload, ~$) et ceux qui disparaissent pendant la synchronisation sont ignorés. L'index est quand même écrit.",
       "4. Sur PC, vous pouvez ouvrir ou télécharger les résultats directement.",
