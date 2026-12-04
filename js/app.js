@@ -25,7 +25,9 @@
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-t]").forEach(function (e) { e.textContent = t(e.dataset.t); });
     document.querySelectorAll("[data-ph]").forEach(function (e) { e.placeholder = t(e.dataset.ph); });
-    document.querySelectorAll("#lang button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.l === lang)); });
+    document.querySelectorAll("[data-l]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.l === lang)); });
+    if ($("btnLock")) $("btnLock").title = t("gateLock");
+    if ($("gateErr") && $("gateErr").dataset.on === "1") $("gateErr").textContent = t("gateBad");
     var h = $("helpBody"); h.innerHTML = "";
     t("helpTxt").forEach(function (l) { var e = document.createElement(l.indexOf("## ") === 0 ? "h3" : "p"); e.textContent = l.replace(/^## /, ""); h.appendChild(e); });
     renderTech();
@@ -36,7 +38,7 @@
   function adminOn() { return LK.pref("admin") === "1"; }
   function autoOn() { return LK.pref("auto") !== "0"; }
   function indexPcOn() { return LK.pref("indexpc") === "1"; }
-  function canAuto() { return FS && adminOn() && autoOn() && indexPcOn() && navigator.onLine; }
+  function canAuto() { return gateOk() && FS && adminOn() && autoOn() && indexPcOn() && navigator.onLine; }
   function applyAdmin() {
     var on = adminOn();
     var b = $("btnAdmin");
@@ -507,9 +509,52 @@
     } catch (x) { msg(t("notFound"), true); }
   }
 
+  /* ---------- access code (browser latch, not real security) ---------- */
+  var appStarted = false;
+  function gateOk() {
+    try { return localStorage.getItem("dk.gate.unlocked") === C.accessHash; } catch (e) { return false; }
+  }
+  async function gateHash(raw) {
+    var bytes = new TextEncoder().encode("dk-apps-gate:" + String(raw == null ? "" : raw).trim());
+    var dig = await crypto.subtle.digest("SHA-256", bytes), arr = new Uint8Array(dig), hex = "", i, v;
+    for (i = 0; i < arr.length; i++) { v = arr[i].toString(16); hex += v.length < 2 ? "0" + v : v; }
+    return hex;
+  }
+  function setLocked(locked) {
+    var header = document.querySelector("header"), mainEl = document.querySelector("main");
+    if ($("gate")) $("gate").hidden = !locked;
+    if (header) header.hidden = locked;
+    if (mainEl) mainEl.hidden = locked;
+    document.body.dataset.open = locked ? "0" : "1";
+    if (locked && $("help")) $("help").hidden = true;
+  }
+  async function onGate(ev) {
+    ev.preventDefault();
+    var hex = "";
+    try { hex = await gateHash($("gateCode").value); } catch (e) { hex = ""; }
+    if (hex !== C.accessHash) {
+      if ($("gateErr")) { $("gateErr").dataset.on = "1"; $("gateErr").textContent = t("gateBad"); }
+      return;
+    }
+    try { localStorage.setItem("dk.gate.unlocked", hex); } catch (e2) {}
+    if ($("gateErr")) { $("gateErr").dataset.on = ""; $("gateErr").textContent = ""; }
+    await openApp();
+  }
+  function lockApp() {
+    try { localStorage.removeItem("dk.gate.unlocked"); } catch (e) {}
+    autoReady = false;
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    setLocked(true);
+    if ($("gateCode")) $("gateCode").value = "";
+    if ($("gateErr")) { $("gateErr").dataset.on = ""; $("gateErr").textContent = ""; }
+    var code = $("gateCode"); if (code) code.focus();
+  }
+
   /* ---------- init ---------- */
-  async function init() {
-    document.querySelectorAll("#lang button").forEach(function (b) { b.addEventListener("click", function () { lang = b.dataset.l; LK.pref("lang", lang); applyLang(); }); });
+  async function openApp() {
+    setLocked(false);
+    if (appStarted) { autoReady = true; armAuto(); return; }
+    appStarted = true;
     $("btnAdmin").addEventListener("click", function () { LK.pref("admin", adminOn() ? "0" : "1"); applyAdmin(); });
     $("btnUpdate").addEventListener("click", function () { build(null); });
     $("btnAuto").addEventListener("click", function () { LK.pref("auto", autoOn() ? "0" : "1"); applyAdmin(); });
@@ -573,6 +618,14 @@
     autoReady = true; armAuto();
     document.body.dataset.ready = "1";
     if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+  async function init() {
+    document.querySelectorAll("[data-l]").forEach(function (b) { b.addEventListener("click", function () { lang = b.dataset.l; LK.pref("lang", lang); applyLang(); }); });
+    if ($("gateForm")) $("gateForm").addEventListener("submit", onGate);
+    if ($("btnLock")) $("btnLock").addEventListener("click", lockApp);
+    applyLang();
+    if (gateOk()) await openApp();
+    else { setLocked(true); document.body.dataset.ready = "1"; }
   }
   document.addEventListener("DOMContentLoaded", init);
 })(window.LK);

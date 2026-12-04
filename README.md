@@ -16,10 +16,12 @@ Techs sync the TechTip library themselves first, including **General**. On every
 
 ## Index format (`General/Upload/looky-index.json`, one file for both shares)
 Web: `https://dorma.sharepoint.com/sites/TechTip/Shared%20Documents/General/Upload/looky-index.json`
-`{app:"looky", version:12, generated (ISO), count, skipped, shares, sources:["techtip","egnyte","egnyte-aas","param"], entries:[...]}`
+`{app:"looky", version:13, generated (ISO), count, skipped, shares, sources:["techtip","egnyte","egnyte-aas","param"], entries:[...]}`
 Nothing is written inside ESC_Share or ESA_Share. Each entry keeps `share` so SharePoint links stay on the right folder. Entries without `source` are TechTip. Egnyte manuals use `source:"egnyte"` and `share:"egnyte"` (the stored folder handle key stays `Egnyte`). Egnyte AAS is a second source, `egnyte-aas`, folder `AAS`, drive `Z:\Shared\DEENN\Tecdocu\AAS`. Its web base follows the manuals folder view and is unverified. A file link opens that file's parent folder.
 
 Automatic reindex runs only on a PC where Beheer is on and **Deze PC is de index-PC** is on (`localStorage` `looky.indexpc`, off on every device until set there). **Automatisch bijwerken** (`looky.auto`) defaults on but does nothing until that switch is on. The check uses already granted handles only (no permission prompt), every 5 minutes and when the window is focused, and compares file count, names, size and last modified. A change runs the same update as Index bijwerken. Other PCs and phones never auto-reindex; Index bijwerken under Beheer still works.
+
+A full-screen access code is shown until `localStorage` `dk.gate.unlocked` equals `accessHash` in `js/config.js` (SHA-256 of `dk-apps-gate:` plus the trimmed code). The plain code is not in the repo. Until then Looky does not load the index, ask for folder permission, or start the reindex timer. **Vergrendelen** in the header clears the key. This only keeps other people out of this browser; it is not real security.
 
 ## Inhoudstafel (PC)
 

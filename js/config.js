@@ -3,7 +3,7 @@
 window.LK = window.LK || {};
 LK.CFG = {
   APP: "Looky",
-  VERSION: 12,
+  VERSION: 13,
   URL: "https://sealink68.github.io/looky/",
   INDEX: "looky-index.json",         // one combined file for ESC + ESA
   LIB: "TechTip",                    // handle key for the synced library root (folder name varies)
@@ -65,6 +65,8 @@ LK.CFG = {
   REINDEX_MS: 5 * 60 * 1000,
   REINDEX_SLOW_MS: 60 * 1000,
   REINDEX_BACKOFF_MS: 15 * 60 * 1000,
+  /* SHA-256 hex of "dk-apps-gate:" + the trimmed code. A browser latch, not real security. */
+  accessHash: "c501cc5bc08c04549037c86cfb1a344305446ff5e5fcd1801f8ae7d14b216b59",
   /* hidden, Office locks, cloud-sync temps, and Windows junk — not real share files */
   SKIP: /^(?:~\$|\.|desktop\.ini$|thumbs\.db$)|(?:\.tmp(?:\.drivedownload|\.driveupload)?$)/i
 };
@@ -119,6 +121,13 @@ LK.T = {
     autoReindex: "Automatisch bijwerken",
     indexPc: "Deze PC is de index-PC",
     autoChanged: "Wijziging gevonden, index bijgewerkt",
+    gateTitle: "Looky",
+    gateText: "Geef de toegangscode om Looky te openen.",
+    gateLabel: "Toegangscode",
+    gatePh: "Code",
+    gateOpen: "Openen",
+    gateBad: "Code niet juist.",
+    gateLock: "Vergrendelen",
     autoGrant: "Toegang nodig",
     autoNeed: "Toegang tot de TechTip-map is nodig. Tik één keer op ‘Toegang nodig’.",
     autoNoFolder: "Geen TechTip-map. De laatst geladen index blijft beschikbaar.",
@@ -161,6 +170,7 @@ LK.T = {
       "• Egnyte AAS: kies één keer de map ‘AAS’ (Z:\\Shared\\DEENN\\Tecdocu\\AAS). Zelfde werking: alleen namen, ‘Map openen in Egnyte’ en ‘Pad kopiëren’. De web-link volgt hetzelfde patroon en is nog niet gecontroleerd.",
       "• Paramtool: ‘Index bijwerken’ neemt ook General\\Upload\\projecten\\param mee (bron Param: Familie_Submodel_Dossier_datum). Ontbreekt die map, dan gaat het scannen gewoon verder.",
       "• Alleen de index-PC werkt de index automatisch bij. Zet onder Beheer ‘Deze PC is de index-PC’ aan (uit op elk toestel tot je het daar aanzet). ‘Automatisch bijwerken’ staat aan. Looky vergelijkt dan om de 5 minuten, en wanneer het venster weer actief wordt, de al toegestane mappen ESC_Share, ESA_Share, Param, Egnyte Handleidingen en Egnyte AAS: aantal bestanden, namen, wijzigingsdatum en grootte. Geen nieuwe toestemmingsvraag. Bij een wijziging dezelfde bijwerking als ‘Index bijwerken’, en Beheer toont ‘Wijziging gevonden, index bijgewerkt’. Andere pc’s en iPhones doen dit niet. ‘Index bijwerken’ onder Beheer blijft daar wel mogelijk.",
+      "• Looky vraagt eerst een toegangscode. ‘Vergrendelen’ in de balk toont dat scherm opnieuw. Dit houdt anderen op deze browser tegen; het is geen echte beveiliging.",
       "• Inhoudstafel bijwerken: op de PC tools\\scan.ps1 draaien (PowerShell). De eerste keer is traag; daarna alleen gewijzigde PDF’s. Laad daarna de index opnieuw.",
       "• Tech-gegevens onderaan deze help komen van het TechTip-setupscript. ‘Wissen’ verwijdert ze alleen uit deze browser. Het pad is de verwachte TechTip-map; Looky heeft het niet nodig om te werken.",
       "## iPhone / iPad",
@@ -186,6 +196,13 @@ LK.T = {
     autoReindex: "Mise à jour automatique",
     indexPc: "Ce PC est le PC d'index",
     autoChanged: "Modification trouvée, index mis à jour",
+    gateTitle: "Looky",
+    gateText: "Entrez le code d'accès pour ouvrir Looky.",
+    gateLabel: "Code d'accès",
+    gatePh: "Code",
+    gateOpen: "Ouvrir",
+    gateBad: "Code incorrect.",
+    gateLock: "Verrouiller",
     autoGrant: "Accès requis",
     autoNeed: "L'accès au dossier TechTip est requis. Touchez une fois « Accès requis ».",
     autoNoFolder: "Pas de dossier TechTip. Le dernier index chargé reste disponible.",
@@ -228,6 +245,7 @@ LK.T = {
       "• Egnyte AAS : choisissez une fois le dossier « AAS » (Z:\\Shared\\DEENN\\Tecdocu\\AAS). Même principe : noms seulement, « Ouvrir le dossier dans Egnyte » et « Copier le chemin ». Le lien web suit le même modèle et n'est pas encore vérifié.",
       "• Paramtool : « Mettre à jour l'index » inclut aussi General\\Upload\\projecten\\param (source Param). Si ce dossier manque, l'analyse continue.",
       "• Seul le PC d'index met l'index à jour automatiquement. Activez sous Gestion « Ce PC est le PC d'index » (éteint sur chaque appareil jusqu'à ce que vous l'activiez). « Mise à jour automatique » est activée. Looky compare alors toutes les 5 minutes, et quand la fenêtre redevient active, les dossiers déjà autorisés ESC_Share, ESA_Share, Param, Manuels Egnyte et Egnyte AAS : nombre de fichiers, noms, date de modification et taille. Aucune nouvelle demande d'accès. En cas de changement, la même mise à jour que « Mettre à jour l'index », et Gestion affiche « Modification trouvée, index mis à jour ». Les autres PC et les iPhones ne le font pas. « Mettre à jour l'index » sous Gestion reste possible.",
+      "• Looky demande d'abord un code d'accès. « Verrouiller » dans la barre réaffiche cet écran. Cela empêche les autres personnes sur ce navigateur ; ce n'est pas une vraie sécurité.",
       "• Mettre à jour le sommaire : sur PC, lancer tools\\scan.ps1 (PowerShell). La première fois est lente ; ensuite seulement les PDF modifiés. Rechargez ensuite l’index.",
       "• Les données technicien en bas de cette aide viennent du script de configuration TechTip. « Effacer » ne les retire que de ce navigateur. Le chemin est le dossier TechTip attendu ; Looky n'en a pas besoin pour fonctionner.",
       "## iPhone / iPad",

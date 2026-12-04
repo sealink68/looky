@@ -146,6 +146,9 @@ VP = {"pc": dict(viewport={"width": 1366, "height": 800}),
       "ipad": dict(viewport={"width": 820, "height": 1180}, is_mobile=True, has_touch=True, device_scale_factor=2,
                    user_agent="Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")}
 NOFS = "delete window.showDirectoryPicker; window.open=function(){};"
+GATE_HASH = "c501cc5bc08c04549037c86cfb1a344305446ff5e5fcd1801f8ae7d14b216b59"
+def unlock(pg):
+    pg.add_init_script("localStorage.setItem('dk.gate.unlocked','%s')" % GATE_HASH)
 def names(pg): return pg.eval_on_selector_all("#res .rn", "e=>e.map(x=>x.textContent)")
 def show_admin(pg):
     if pg.get_attribute("#btnAdmin", "aria-pressed") != "true":
@@ -180,7 +183,7 @@ written = None
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True)
     # ---------------- PC ----------------
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("if(!sessionStorage.getItem('mocktree'))sessionStorage.setItem('mocktree',%s);" % json.dumps(json.dumps(TREE)))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -191,11 +194,11 @@ with sync_playwright() as p:
     ok("pc: index only in General/Upload", pg.evaluate("!__root.c.ESC_Share.c['looky-index.json'] && !__root.c.ESA_Share.c['looky-index.json'] && !!__root.c.General.c.Upload.c['looky-index.json']"))
     written = json.loads(pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data"))
     paths = {e["share"] + "/" + e["path"]: e for e in written["entries"]}
-    ok("pc: combined index version, both shares, per-entry share", written["version"] == 12 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
+    ok("pc: combined index version, both shares, per-entry share", written["version"] == 13 and written["count"] == 16 and set(written["shares"]) == {"ESC_Share", "ESA_Share"} and all(e.get("share") in ("ESC_Share", "ESA_Share") for e in written["entries"]))
     ok("pc: skips ~$, Thumbs.db, index file", not any("~$" in x or "Thumbs" in x or x.endswith("looky-index.json") for x in paths))
     ok("pc: skips sync temps and entries that throw", written["skipped"] == 10 and not any(x.endswith(".tmp") or "drivedownload" in x or "driveupload" in x or x.endswith("desktop.ini") or "vanished.pdf" in x or x.endswith("locked.docx") or "denied.xlsx" in x or "gone-dir" in x for x in paths))
     ok("pc: summary after a partial scan", "16 bestanden geïndexeerd, 10 overgeslagen" in pg.inner_text("#msg") and "General\\Upload\\looky-index.json" in pg.inner_text("#msg") and "Map param niet gevonden, overgeslagen." in pg.inner_text("#msg") and pg.evaluate("!__root.c.General.c.Upload.c.projecten") and "fichiers indexés" in pg.evaluate("LK.T.fr.idxDone") and "ignorés" in pg.evaluate("LK.T.fr.idxSum"))
-    ok("pc: version shown", pg.inner_text("#appVer") == "v12")
+    ok("pc: version shown", pg.inner_text("#appVer") == "v13")
     e = paths["ESC_Share/projecten/Kerberos/TPB-M04/D900/config.kmc"]
     ok("pc: TPB-M04 folder stored as sub-model", (e.get("family"), e.get("submodel"), e.get("dossier"), e["ext"]) == ("Kerberos", "TPB-M04", "D900", ".kmc"))
     e = paths["ESC_Share/projecten/Gallenschütz/ETS21/board.pdf"]
@@ -295,13 +298,13 @@ with sync_playwright() as p:
     pg.evaluate("__root.c.ESC_Share.c.Algemeen.c['nieuw.docx']={kind:'file',name:'nieuw.docx',data:'abc',mt:Date.now(),getFile:__root.c.ESC_Share.c.Algemeen.c.Firmware.c['readme.txt'].getFile}")
     pg.locator(".idx[data-share=ESC_Share] .upd").click(); pg.wait_for_timeout(500)
     ok("pc: renew asks permission + rescans", "request" in pg.evaluate("__log") and "ESC_Share : 14 fichiers" in pg.inner_text("#idxList"))
-    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "directement" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody") and "Paramtool" in pg.inner_text("#helpBody") and "Egnyte AAS" in pg.inner_text("#helpBody") and "trouvé dans le sommaire" in pg.inner_text("#helpBody") and "PC d'index" in pg.inner_text("#helpBody"))
-    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "rechtstreeks" in pg.inner_text("#helpBody") and "Beheer" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "Paramtool" in pg.inner_text("#helpBody") and "Egnyte AAS" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody") and "index-PC" in pg.inner_text("#helpBody")); pg.click("#helpClose")
+    pg.click("#btnHelp"); ok("help FR", "Charger l'index" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "directement" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Partagé/Bibliothèques" in pg.inner_text("#helpBody") and "30 jours" in pg.inner_text("#helpBody") and "Manuels Egnyte" in pg.inner_text("#helpBody") and "Paramtool" in pg.inner_text("#helpBody") and "Egnyte AAS" in pg.inner_text("#helpBody") and "trouvé dans le sommaire" in pg.inner_text("#helpBody") and "PC d'index" in pg.inner_text("#helpBody") and "Verrouiller" in pg.inner_text("#helpBody"))
+    pg.click("#helpClose"); pg.click("#lang button[data-l=nl]"); pg.click("#btnHelp"); ok("help NL", "Index laden" in pg.inner_text("#helpBody") and "elke pc" in pg.inner_text("#helpBody") and "TechTip - Documenten" in pg.inner_text("#helpBody") and "TechTip - Documents" not in pg.inner_text("#helpBody") and "rechtstreeks" in pg.inner_text("#helpBody") and "Beheer" in pg.inner_text("#helpBody") and "OneDrive aan" in pg.inner_text("#helpBody") and "Gedeeld/Bibliotheken" in pg.inner_text("#helpBody") and "30 dagen" in pg.inner_text("#helpBody") and "Egnyte Handleidingen" in pg.inner_text("#helpBody") and "Paramtool" in pg.inner_text("#helpBody") and "Egnyte AAS" in pg.inner_text("#helpBody") and "gevonden in inhoudstafel" in pg.inner_text("#helpBody") and "index-PC" in pg.inner_text("#helpBody") and "Vergrendelen" in pg.inner_text("#helpBody")); pg.click("#helpClose")
     pg.screenshot(path="/workspace/looky_pc.png", full_page=True); ctx.close()
     tmp = tempfile.mkdtemp(); f1 = os.path.join(tmp, "looky-index.json"); bad = os.path.join(tmp, "bad.json")
     json.dump(written, open(f1, "w")); open(bad, "w").write("{\"x\":1}")
     # ---------------- iPhone ----------------
-    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
+    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); unlock(pg); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     ok("iphone: no update button (no FS Access)", not pg.is_visible("#btnUpdate") and not pg.is_visible("#btnEgnyte") and not pg.is_visible("#btnEgnyteAas") and pg.is_visible("#btnLoad"))
     pg.set_input_files("#file", bad); pg.wait_for_timeout(300); ok("iphone: invalid file rejected", "geen geldig" in pg.evaluate("document.getElementById('msg').textContent") and not pg.is_visible("#msg"))
@@ -330,7 +333,7 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector("body[data-ready='1']"); ok("iphone: indexes + ESA off remembered", pg.locator(".idx").count() == 2 and not pg.is_checked(".idx[data-share=ESA_Share] input"))
     pg.screenshot(path="/workspace/looky_iphone.png", full_page=True); ctx.close()
     # ---------------- iPad + offline (service worker) ----------------
-    ctx = b.new_context(**VP["ipad"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
+    ctx = b.new_context(**VP["ipad"]); pg = ctx.new_page(); unlock(pg); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     pg.wait_for_function("navigator.serviceWorker.ready.then(()=>true)", timeout=10000); pg.reload(); pg.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
     pg.set_input_files("#file", f1); pg.wait_for_function("document.querySelectorAll('.idx').length>=1")
@@ -349,7 +352,7 @@ with sync_playwright() as p:
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
     good = {"v": 1, "lang": "fr", "name": "Test Tech", "email": "test.tech@example.com", "pc": "TEST-PC",
             "techtipPath": "C:\\Users\\test\\dormakaba Group\\TechTip - Documenten", "techType": "ESC", "setupDate": "2026-11-29", "winUser": "testtech"}
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.goto(URL + "?setup=" + b64url(good)); pg.wait_for_selector("body[data-ready='1']")
     stored = json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
     ok("techsetup: valid stored and URL cleaned", stored["v"] == 1 and stored["name"] == "Test Tech" and stored["techtipPath"].endswith("TechTip - Documenten") and "setup" not in pg.url and "updated" in stored)
@@ -358,7 +361,7 @@ with sync_playwright() as p:
     ok("techsetup: path shown in help", pg.inner_text("#techPath") == good["techtipPath"] and pg.inner_text("#techClear") == "Effacer")
     pg.click("#techClear"); ok("techsetup: Wissen clears stored data", pg.evaluate("localStorage.getItem('sealink68.techSetup')") is None and pg.inner_text("#techNone") == "Pas de configuration TechTip")
     ctx.close()
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.goto(URL + "?setup=" + b64url(good)); pg.wait_for_selector("body[data-ready='1']")
     pg.goto(URL + "?setup=bm90anNvbg"); pg.wait_for_selector("body[data-ready='1']")
     kept = json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
@@ -374,7 +377,7 @@ with sync_playwright() as p:
     FOLDER = "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/ESA/ES200 Serie/ES200 standard"
     EXPECTED_URL = "https://dormakabaint.egnyte.com/app/index.do#storage/files/1/Shared/BEBGS/Services/TECHNICAL%20SUPPORT/AA-%20HANDLEIDINGEN%20-%20MANUELS/Handleidingen%20-%20Manuels/001%20Dormakaba.%20%20ESA-ESC/ESA/ES200%20Serie/ES200%20standard?p="
     EXPECTED_Z = "Z:\\Shared\\BEBGS\\Services\\TECHNICAL SUPPORT\\AA- HANDLEIDINGEN - MANUELS\\Handleidingen - Manuels\\001 Dormakaba.  ESA-ESC\\ESA\\ES200 Serie\\ES200 standard\\255166-02650_220914_ES-200_user-man_de-en.pdf"
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("sessionStorage.setItem('mocktree', %s); sessionStorage.setItem('mockegnyte', %s); sessionStorage.setItem('egnyteName', 'Wrong Folder');" % (json.dumps(json.dumps(TREE)), json.dumps(json.dumps(EG))))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -426,7 +429,7 @@ with sync_playwright() as p:
     json.dump({"app": "looky", "version": 5, "generated": "2026-11-29T12:00:00.000Z", "entries": [
         {"share": "ESC_Share", "path": "a.pdf", "name": "a.pdf", "ext": ".pdf", "size": 3, "lastModified": 5},
         {"share": "egnyte", "source": "egnyte", "path": REL, "name": PDF, "ext": ".pdf", "size": 0, "lastModified": 0}]}, open(both_path, "w"))
-    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
+    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); unlock(pg); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     pg.set_input_files("#file", both_path); pg.wait_for_function("document.querySelector('.idx[data-share=egnyte]')")
     setq(pg, q=PDF)
@@ -443,7 +446,7 @@ with sync_playwright() as p:
         {"share": "egnyte", "source": "egnyte", "path": "Handleidingen - Manuels/001 Dormakaba.  ESA-ESC/manual.pdf", "name": "manual.pdf", "ext": ".pdf", "size": 30, "lastModified": 9000, "toc": "montage schuifdeur sensor es-200 kalibratie"},
         {"share": "ESC_Share", "source": "techtip", "path": "Algemeen/oud.pdf", "name": "oud.pdf", "ext": ".pdf", "size": 10, "lastModified": 50}
     ]}, open(toc_path, "w"))
-    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); pg.add_init_script(NOFS)
+    ctx = b.new_context(service_workers="block", **VP["iphone"]); pg = ctx.new_page(); unlock(pg); pg.add_init_script(NOFS)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
     pg.set_input_files("#file", toc_path); pg.wait_for_function("document.querySelectorAll('.idx').length>=1")
     def raw_names(page):
@@ -464,7 +467,7 @@ with sync_playwright() as p:
     }""")
     ok("toc: unchanged and names-only scans keep toc, a changed file drops it", kept["same"] == "sensor es-200" and kept["changed"] == "" and kept["names"] == "sensor es-200")
     ctx.close()
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("sessionStorage.setItem('mocktree', %s);" % json.dumps(json.dumps(TREE)))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -493,7 +496,7 @@ with sync_playwright() as p:
     pg.click("#lang button[data-l=fr]"); show_admin(pg); pg.click("#btnUpdate"); pg.wait_for_timeout(300)
     ok("index path: unknown folder message FR", "TechTip - Documenten" in pg.inner_text("#msg") and "n'est pas utilisé" in pg.inner_text("#msg") and pg.evaluate("Object.keys(__rand.c).length===0"))
     ctx.close()
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("sessionStorage.setItem('mocktree', %s);" % json.dumps(json.dumps(TREE)))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -529,7 +532,7 @@ with sync_playwright() as p:
         "Kentaur_FTS-E01_D555_esc_info.json": [8, 20],
         "~$lock.docx": [1, 1],
         "looky-index.json": [10, 1]}}
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("sessionStorage.setItem('mocktree', %s);" % json.dumps(json.dumps(PT)))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -548,7 +551,7 @@ with sync_playwright() as p:
     ctx.close()
     AAS = {"map": {"tekening a.pdf": [4, 5]}}
     MAN = {"Handleidingen - Manuels": {"lijst.pdf": [4, 8]}}
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("sessionStorage.setItem('mocktree', %s); sessionStorage.setItem('mockegnyte', %s); sessionStorage.setItem('mockaas', %s); sessionStorage.setItem('aasName', 'Wrong');" % (json.dumps(json.dumps(TREE)), json.dumps(json.dumps(MAN)), json.dumps(json.dumps(AAS))))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -583,7 +586,7 @@ with sync_playwright() as p:
     ctx.close()
     def writes(p):
         return p.evaluate("(__log||[]).filter(x => String(x).indexOf('write ')===0).length")
-    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page(); unlock(pg)
     pg.add_init_script("sessionStorage.setItem('mocktree', %s); sessionStorage.setItem('mockegnyte', %s); sessionStorage.setItem('mockaas', %s);" % (json.dumps(json.dumps(TREE)), json.dumps(json.dumps(MAN)), json.dumps(json.dumps(AAS))))
     pg.add_init_script(path=MOCK)
     pg.goto(URL); pg.wait_for_selector("body[data-ready='1']")
@@ -668,6 +671,25 @@ with sync_playwright() as p:
     ok("reindex: no permission prompt in the background", "request" not in pg.evaluate("__log") and pg.evaluate("__root.c.General.c.Upload.c['looky-index.json'].data") == before_idx)
     pg.click("#lang button[data-l=fr]")
     ok("reindex: FR labels", pg.inner_text("#btnIndexPc") == "Ce PC est le PC d'index" and pg.inner_text("#btnAuto") == "Mise à jour automatique")
+    ctx.close()
+    ctx = b.new_context(service_workers="block", **VP["pc"]); pg = ctx.new_page()
+    pg.add_init_script("sessionStorage.setItem('mocktree', %s); sessionStorage.setItem('perm','prompt');" % json.dumps(json.dumps(TREE)))
+    pg.add_init_script(path=MOCK)
+    pg.goto(URL); pg.wait_for_function("document.body.dataset.ready==='1'")
+    ok("gate: code screen before the app", pg.is_visible("#gate") and pg.is_visible("#gateCode") and pg.inner_text("#gateOpen") == "Openen" and not pg.is_visible("main") and not pg.is_visible("header") and pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None and pg.evaluate("LK.CFG.accessHash") == GATE_HASH)
+    ok("gate: no folder permission before unlock", "request" not in pg.evaluate("__log") and "picker" not in pg.evaluate("__log"))
+    pg.fill("#gateCode", "nope"); pg.click("#gateOpen"); pg.wait_for_timeout(200)
+    ok("gate: wrong code stays locked", "niet juist" in pg.inner_text("#gateErr") and pg.is_visible("#gate") and pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None and "request" not in pg.evaluate("__log"))
+    pg.click("#gateLang button[data-l=fr]")
+    ok("gate: FR labels", pg.inner_text("#gateOpen") == "Ouvrir" and pg.inner_text("#gateErr") == "Code incorrect.")
+    pg.click("#gateLang button[data-l=nl]")
+    pg.evaluate("localStorage.setItem('dk.gate.unlocked', LK.CFG.accessHash)")
+    pg.reload(); pg.wait_for_selector("body[data-ready='1']")
+    ok("gate: stored hash skips the screen", not pg.is_visible("#gate") and pg.is_visible("main") and pg.is_visible("#btnLock") and pg.inner_text("#appVer") == "v13" and pg.get_attribute("#btnLock", "title") == "Vergrendelen")
+    pg.click("#btnLock")
+    ok("gate: lock clears the key and shows the screen", pg.is_visible("#gate") and not pg.is_visible("main") and pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None)
+    pg.evaluate("window.dispatchEvent(new Event('focus'))"); pg.wait_for_timeout(200)
+    ok("gate: locked screen does not ask for permission", "request" not in pg.evaluate("__log") and "picker" not in pg.evaluate("__log"))
     ctx.close()
     b.close()
 fail = [n for n, c in res if not c]

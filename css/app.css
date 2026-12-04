@@ -56,3 +56,12 @@ label.q { display: block; margin-top: .8rem; }
 #techBox b { font-weight: 600; }
 @media (max-width: 640px) { .logo { width: 100%; flex: 1 0 100%; } }
 @media (max-width: 500px) { header small { display: none; } .ttl { min-width: 0; } main { padding: .5rem; } }
+header[hidden], main[hidden], #gate[hidden] { display: none !important; }
+#gate { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; padding: max(1rem, env(safe-area-inset-top)) 1rem 1rem; }
+#gateTop { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; }
+#gateLang button { background: #fff; color: var(--p); border: 1px solid var(--bd); }
+#gateLang button[aria-pressed=true] { background: var(--p); color: #fff; }
+#gate .card { max-width: 28rem; width: 100%; margin: 8vh auto 0; }
+#gate input { width: 100%; font-size: 16px; padding: .55rem .6rem; border: 1px solid var(--bd); border-radius: 8px; min-height: 44px; }
+#gate .card button { margin-top: .8rem; }
+#gateErr:empty { min-height: 0; }
